@@ -9,6 +9,7 @@ Monitoring-, Info- und Link-Kacheln in einem Bento-Grid mit Glas-Optik — betri
 
 **▶ [Live-Demo ausprobieren](https://bingerminger.github.io/RookyCMS/)** — mit den 17 Beispiel-Kacheln, allen vier Stilen und dem Bearbeiten-Modal (Passwort `1234`), ganz ohne Installation. Gespeichert wird in der Demo nichts.
 
+[![Version](https://img.shields.io/github/v/release/Bingerminger/RookyCMS?label=version&color=blue)](CHANGELOG.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00.svg)](https://buymeacoffee.com/bingerminger)
 
 ![RookyCMS Dashboard](docs/screenshots/dashboard.jpg)
