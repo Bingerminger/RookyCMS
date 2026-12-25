@@ -5,7 +5,7 @@ declare(strict_types=1);
  * RookyCMS — AJAX-API.
  *
  * Authentifizierung: Passwort wird pro Request mitgesendet
- * (X-Auth-Password Header oder POST-Feld "password").
+ * (POST-Feld "password" oder Header X-Auth-Password).
  * Es gibt keinen Server-Session-Login. Fehlversuche werden je Client
  * gedrosselt (checkPassword), damit sich eine kurze PIN nicht in
  * Minuten durchprobieren lässt.
@@ -16,8 +16,10 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/CmsManager.php';
+require_once __DIR__ . '/Tone.php';
 require_once __DIR__ . '/Category.php';
 require_once __DIR__ . '/Size.php';
+require_once __DIR__ . '/Live.php';
 require_once __DIR__ . '/config.load.php';
 
 header('Content-Type: application/json; charset=UTF-8');
@@ -40,6 +42,10 @@ try {
         'save'    => actionSave($cms),
         'delete'  => actionDelete($cms),
         'reorder' => actionReorder($cms),
+        'live'          => actionLive($cms),
+        'live-settings' => actionLiveSettings($cms),
+        'live-save'     => actionLiveSave($cms),
+        'live-ort'      => actionLivePlace(),
         default   => jsonError('Unbekannte Aktion', 400),
     };
 } catch (Throwable $e) {
@@ -57,7 +63,7 @@ try {
  */
 function actionEntries(CmsManager $cms): never
 {
-    $since = (string)($_GET['since'] ?? '');
+    $since = is_string($_GET['since'] ?? null) ? $_GET['since'] : '';
     $version = $cms->getVersion();
     if ($since !== '' && $since === $version) {
         jsonOk(['changed' => false, 'version' => $version]);
@@ -122,8 +128,12 @@ function actionSave(CmsManager $cms): never
     }
 
     $result = $isUpdate
-        ? $cms->updateEntry($id, $data, $newImage, $deleteImage)
+        ? $cms->updateEntry($id, $data, $newImage, $deleteImage, postString('basis'))
         : $cms->addEntry($data + ['image' => $newImage]);
+
+    if (isset($result['basis'])) {
+        jsonError('Die Kachel wurde inzwischen auf einem anderen Gerät geändert. Noch einmal speichern überschreibt das.', 409, ['basis' => $result['basis']]);
+    }
 
     if (!($result['success'] ?? false)) {
         jsonError($result['error'] ?? 'Speichern fehlgeschlagen', $isUpdate ? 404 : 500);
@@ -159,6 +169,51 @@ function actionReorder(CmsManager $cms): never
     jsonState($cms);
 }
 
+/**
+ * Lagebild aus Monitoring, Wetter und Warnungen (Live.php). Ohne Passwort
+ * lesbar wie die Kacheln selbst — was abgefragt wird, legt aber nur fest,
+ * wer das Passwort hat.
+ */
+function actionLive(CmsManager $cms): never
+{
+    jsonOk((new Live(__DIR__ . '/data'))->report($cms->getEntriesForClient()));
+}
+
+function actionLiveSettings(CmsManager $cms): never
+{
+    requireMethod('POST');
+    requireAuth();
+    $live = new Live(__DIR__ . '/data');
+    jsonOk(['settings' => $live->settings(), 'hosts' => $live->hosts($cms->getEntriesForClient())]);
+}
+
+function actionLiveSave(CmsManager $cms): never
+{
+    requireMethod('POST');
+    requireAuth();
+    $hosts = json_decode(postString('hosts') ?: '[]', true);
+    try {
+        (new Live(__DIR__ . '/data'))->save([
+            'on'     => !in_array(postString('on'), ['', '0'], true),
+            'name'   => postString('name'),
+            'lat'    => postString('lat'),
+            'lon'    => postString('lon'),
+            'region' => postString('region'),
+            'hosts'  => is_array($hosts) ? array_filter($hosts, is_string(...)) : [],
+        ], $cms->getEntriesForClient());
+    } catch (InvalidArgumentException $e) {
+        jsonError($e->getMessage(), 422);
+    }
+    jsonOk();
+}
+
+function actionLivePlace(): never
+{
+    requireMethod('POST');
+    requireAuth();
+    jsonOk(['orte' => (new Live(__DIR__ . '/data'))->findPlace(postString('name'))]);
+}
+
 // -----------------------------------------------------------------------------
 // Helpers
 // -----------------------------------------------------------------------------
@@ -192,7 +247,7 @@ function checkPassword(string $given, string $failMessage): void
 
     $fp = @fopen($file, 'c+');
     if ($fp === false || !flock($fp, LOCK_EX)) {
-        if (!hash_equals(ADMIN_PASSWORD, $given)) {
+        if (!hash_equals((string)ADMIN_PASSWORD, $given)) {
             jsonError($failMessage, 401);
         }
         return;
@@ -205,7 +260,7 @@ function checkPassword(string $given, string $failMessage): void
     $wait = (int)$rec['until'] - $now;
     $ok = false;
     if ($wait <= 0) {
-        $ok = hash_equals(ADMIN_PASSWORD, $given);
+        $ok = hash_equals((string)ADMIN_PASSWORD, $given); // (string): eine PIN ohne Anführungszeichen in config.php
         if ($ok) {
             unset($map[$key]);
         } else {
@@ -268,9 +323,9 @@ function jsonOk(array $data = []): never
     exit;
 }
 
-function jsonError(string $message, int $code = 400): never
+function jsonError(string $message, int $code = 400, array $extra = []): never
 {
     http_response_code($code);
-    echo json_encode(['success' => false, 'error' => $message], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    echo json_encode(['success' => false, 'error' => $message] + $extra, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }

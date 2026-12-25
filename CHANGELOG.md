@@ -2,6 +2,79 @@
 
 Alle nennenswerten Änderungen an RookyCMS.
 
+## [2.0.0] — 2026-12-25
+
+Live-Status, Lagezentrum und neue Themes für Tag und Nacht. Das Dashboard
+verlinkt Monitoring nicht mehr nur, es zeigt, wie es steht. Kacheln und Seite
+bleiben dabei exakt so groß wie in 1.3.0.
+
+### Hinzugefügt
+
+- **Live-Daten** (ab Werk aus, einzurichten im Palette-Menü): Der Server liest
+  den Zustand dessen, was die Kacheln ohnehin verlinken. Uptime Kuma mit
+  Diensten und Herzschlag, Adressen im eigenen Netz (jede einzeln
+  freizugeben), öffentliche Statusseiten (Statuspage-Format, Google Cloud,
+  Apple, Azure, Microsoft 365), Wetter von Open-Meteo, Warnungen des Bundes
+  und der Kp-Index. Zu sehen als Leuchte am Link und als Zeile im Kachelfuß;
+  Zustände unterscheiden sich in Farbe, Form und Text.
+- **Lagezentrum** (Taste `L` oder Lage-Anzeige oben links): alles Überwachte auf
+  einem Schirm, Störungen zuerst, mit Wetterverlauf, Sonnenbogen und Warnungen.
+- **Drei neue Stile**, jeder mit Tag- und Nachtansicht: **Energie** (nach dem
+  Energietracker, mit eigenen Kategorie-Grafiken), **Himmel** (gemalte
+  Landschaft unter dem echten Stand von Sonne und Mond, mit dem Wetter vor
+  der Tür) und **Prisma** (kräftige Farbflächen).
+- **Schnellstart** (`Strg`/`⌘` + `K` oder `/`): findet Kacheln und jeden einzelnen
+  Link darin, `Enter` öffnet.
+- **Standby** (Taste `S` oder nach 2, 5 oder 15 Minuten): Uhr, Himmel, Wetter und
+  Lage für das Wand-Tablet, mit Einbrennschutz und nachts gedimmt.
+- **Als App auf den Home-Bildschirm** legen (Manifest und Icons), ohne
+  Browserleiste.
+- **Verschieben mit der Tastatur:** Griff anwählen, Pfeiltasten, `Enter`.
+- **Fotos vom Handy oder Tablet** werden schon im Browser verkleinert, statt an
+  der 2-MB-Grenze zu scheitern, und richtig herum gedreht.
+- **Hinweis bei gleichzeitiger Änderung:** Hat ein anderes Gerät dieselbe Kachel
+  inzwischen gespeichert, fragt das Formular nach, statt zu überschreiben.
+
+### Geändert
+
+- **Aurora am Tag** ist neu gestaltet. Aurora bei Nacht bleibt, wie es ist.
+- **Klar, Minze und Schiefer entfallen.** Eine gespeicherte Auswahl wird
+  übernommen: Klar und Schiefer werden zu Energie, Minze zu Prisma.
+- **Farben der Kacheln:** Aus einem Kachelbild wird der Farbton gelesen,
+  Helligkeit und Sättigung bestimmt der Stil. Rot bleibt rot, blendet aber
+  nicht mehr. Fotos bleiben Fotos.
+- Größere Trefferflächen auf Touch-Geräten, sichtbarer Tastaturfokus, Dialoge
+  sperren den Hintergrund auch für Screenreader.
+- Content-Security-Policy mit Einmal-Schlüssel für Skripte; angeklickte Seiten
+  erfahren die interne Adresse des Dashboards nicht mehr.
+
+### Behoben
+
+- **Nach dem Verschieben einer Kachel aktualisierte sich die Seite nicht mehr**,
+  bis man sie neu lud.
+- **Ungespeicherte Eingaben gingen verloren**, wenn man neben den Dialog tippte
+  oder `ESC` drückte.
+- Ein liegen gelassener Dialog behielt das Passwort beliebig lange. Jetzt ist
+  nach drei Minuten Schluss.
+- **Backups:** Eine Migrationssicherung bremste die normale Rotation aus.
+- Eine leere (0 Byte) oder verschwundene Datendatei galt als leerer Bestand,
+  im zweiten Fall kamen sogar die Demo-Kacheln zurück. Beides wird jetzt
+  gemeldet, solange Backups da sind.
+- Das alte Kachelbild wurde gelöscht, bevor die neue Fassung geschrieben war.
+- Kacheln mit doppelter ID (nach Bearbeiten der Datei von Hand) ließen sich
+  nicht einzeln ändern.
+- Relative Links konnte das Formular nicht speichern; Passwörter mit Umlauten
+  kamen falsch an; der Zähler „Alle" stimmte nicht, wenn Kacheln in dieser
+  Kategorie lagen.
+- Unter PHP 8.5 erschien beim Verkleinern von Bildern eine Warnung in der
+  Antwort.
+
+### Für Betreiber
+
+- Neu in `public/`: `Live.php`, `Tone.php`, `fonts/`, `manifest.webmanifest`,
+  Icons, zwei CSS- und zwei JS-Dateien. Für Live-Daten braucht PHP `curl`.
+- Selbsttest von 75 auf 149 Prüfungen erweitert, CI zusätzlich auf PHP 8.5.
+
 ## [1.3.0] — 2026-10-31
 
 Neue leichte Stile und Tag/Nacht von selbst. Aurora bleibt, wie es ist;

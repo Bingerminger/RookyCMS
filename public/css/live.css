@@ -1,0 +1,254 @@
+/* ============================================================
+   RookyCMS — Leuchten, Hauslicht, Schnellstart, Lagezentrum, Standby
+   (Verhalten: js/live.js)
+
+   Nichts hier verändert die Höhe einer Kachel: Leuchten am Link sind
+   absolut gesetzt, die Zeile im Kachelfuß füllt vorhandenen Platz,
+   Kurven liegen hinter dem Text. Kein Blinken, keine Dauer-Animation.
+   ============================================================ */
+
+/* :where() = Vorgaben ohne Gewicht, jedes Theme darf sie setzen */
+:where(:root) {
+    --font-label: var(--font-mono);
+    --linie: var(--border);
+}
+:root {
+    --s-ok: #22b573;
+    --s-warn: #f5a524;
+    --s-down: #f0433f;
+    --s-unknown: #8b93a7;
+}
+[data-theme="light"] { --s-ok: #0b9457; --s-warn: #d97a06; --s-down: #d92d2a; --s-unknown: #7b8496; }
+
+/* -------- Leuchte: Farbe UND Form (Punkt, Raute, Quadrat mit Ring) -------- */
+.led {
+    display: inline-block; flex-shrink: 0;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--s-unknown);
+}
+.led[data-s="ok"]   { background: var(--s-ok); box-shadow: 0 0 6px color-mix(in srgb, var(--s-ok) 70%, transparent); }
+.led[data-s="warn"] { background: var(--s-warn); border-radius: 1px; transform: rotate(45deg) scale(0.9); }
+.led[data-s="down"] { background: var(--s-down); border-radius: 2px; box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--s-down) 34%, transparent), 0 0 10px var(--s-down); }
+.led[data-s="unknown"] { background: none; box-shadow: inset 0 0 0 1.5px var(--s-unknown); }
+.led--leer { visibility: hidden; }
+
+/* Am Link in der Kachel: hochgestellt, ohne Platz zu verbrauchen. Ohne left/right
+   bleibt die Leuchte dort, wo der Linktext endet — auch wenn er umbricht. */
+.tile__body a[data-s]::after {
+    content: "";
+    position: absolute; margin: 1px 0 0 -1px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--s-ok);
+}
+.tile__body a[data-s="warn"]::after { background: var(--s-warn); border-radius: 1px; transform: rotate(45deg); }
+.tile__body a[data-s="down"]::after { background: var(--s-down); border-radius: 1px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--s-down) 35%, transparent); }
+.tile__body a[data-s="unknown"]::after { background: none; box-shadow: inset 0 0 0 1.5px var(--s-unknown); }
+
+/* -------- Zeile im Kachelfuß -------- */
+.tile__live {
+    flex: 1 1 0; min-width: 0;
+    text-align: center;
+    height: 16px; overflow: hidden;
+    font-family: var(--font-label);
+    font-size: 0.68rem; line-height: 16px;
+    color: var(--text-2);
+    white-space: nowrap; text-overflow: ellipsis;
+}
+.tile__live b { color: var(--text-1); font-weight: 650; }
+.tile__live .beats { vertical-align: top; margin: 1.5px 6px 0 0; }
+.tile[data-lage="warn"] .tile__live b { color: color-mix(in srgb, var(--s-warn) 62%, var(--text-1)); }
+.tile[data-lage="down"] .tile__live, .tile[data-lage="down"] .tile__live b { color: color-mix(in srgb, var(--s-down) 66%, var(--text-1)); }
+/* Eine Störung hebt die ganze Kachel hervor (Ring nach innen: ändert kein Maß) */
+.tile[data-lage="down"]::after,
+:root:not([data-style="aurora"][data-theme="dark"]) .tile[data-lage="down"]::after {
+    content: "";
+    position: absolute; inset: 0; z-index: 3;
+    width: auto; height: auto;
+    border-radius: inherit; background: none; opacity: 1;
+    box-shadow: inset 0 0 0 2px var(--s-down), inset 0 0 34px -6px color-mix(in srgb, var(--s-down) 60%, transparent);
+    pointer-events: none;
+}
+
+.beats { display: inline-flex; align-items: center; gap: 1.5px; height: 13px; flex-shrink: 0; }
+.beats i { width: 3px; height: 12px; border-radius: 1.5px; background: var(--s-unknown); opacity: 0.35; }
+.beats i[data-b="1"] { background: var(--s-ok); opacity: 1; }
+.beats i[data-b="0"] { background: var(--s-down); opacity: 1; }
+.beats i[data-b="2"] { background: var(--s-warn); opacity: 1; }
+.beats i[data-b="3"] { background: #6c8cff; opacity: 0.9; }
+
+/* -------- Temperaturkurve hinter dem Text der Wetterkachel -------- */
+.kurve { display: block; color: oklch(0.7 0.14 var(--hc, 240)); }
+.kurve .flaeche { fill: currentColor; fill-opacity: 0.2; }
+.kurve .linie { fill: none; stroke: currentColor; stroke-width: 2; stroke-opacity: 0.75; }
+.kurve .regen { fill: #4a90e2; fill-opacity: 0.55; }
+.tile > .tile__kurve { position: absolute; z-index: 1; left: 0; right: 0; bottom: 32px; width: 100%; height: 74px; pointer-events: none; }
+
+/* -------- Hauslicht in der Topbar -------- */
+.lage {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 32px; padding: 0 11px 0 10px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-1);
+    font-size: 0.8rem; font-weight: 600;
+    white-space: nowrap; flex-shrink: 0;
+}
+.lage[hidden] { display: none; }
+.lage:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.lage__wetter { color: var(--text-2); font-weight: 500; }
+.lage__wetter:empty { display: none; }
+.lage[data-s="down"] { background: color-mix(in srgb, var(--s-down) 20%, var(--surface-strong)); border-color: var(--s-down); }
+.lage[data-s="warn"] { border-color: color-mix(in srgb, var(--s-warn) 70%, transparent); }
+[data-style="energie"] .lage { border-radius: 8px; }
+
+/* -------- Menü „Aussehen und Anzeige" -------- */
+.style-menu { background: linear-gradient(var(--panel), var(--panel)), var(--bg-0); width: 268px; padding: 12px; gap: 0; }
+.stile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stile .style-opt { display: block; padding: 5px 5px 6px; border-radius: 12px; font-size: 0.78rem; text-align: center; }
+.stile .style-opt__name { display: block; margin-top: 5px; }
+.stile .style-opt.is-active { background: var(--surface-hover); box-shadow: inset 0 0 0 2px var(--accent); }
+.menue-titel { margin: 14px 2px 6px; font-size: 0.72rem; font-weight: 600; color: var(--text-3); }
+.wahl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-hover); margin-bottom: 8px; }
+.wahl button { padding: 6px 0; border-radius: 8px; font-size: 0.75rem; color: var(--text-2); }
+.wahl button[aria-checked="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 650; }
+.menue-zeile { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 8px; border-radius: 9px; font-size: 0.82rem; color: var(--text-1); text-align: left; }
+.menue-zeile:hover { background: var(--surface-hover); }
+.menue-zeile .ico { width: 18px; height: 18px; color: var(--text-2); }
+.menue-zeile kbd { margin-left: auto; font-family: var(--font-label); font-size: 0.68rem; color: var(--text-3); border: 1px solid var(--border); border-radius: 5px; padding: 0 6px; }
+@media (hover: none) { .menue-zeile kbd { display: none; } }
+
+/* -------- Schnellstart unter dem Suchfeld -------- */
+.schnellstart {
+    position: absolute; right: 0; top: calc(100% + 8px); z-index: 70;
+    width: min(390px, calc(100vw - 24px));
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid var(--border-strong);
+    background: linear-gradient(var(--panel), var(--panel)), var(--bg-0); /* deckend, auch wo --panel durchscheint */
+    box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.55);
+}
+.schnellstart[hidden] { display: none; }
+.schnellstart__titel { margin: 5px 10px 4px; font-size: 0.72rem; font-weight: 600; color: var(--text-3); }
+.schnellstart__link { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; color: var(--text-1); }
+.schnellstart__link:hover, .schnellstart__link[aria-selected="true"] { background: var(--surface-hover); }
+.schnellstart__name { font-weight: 600; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.schnellstart__ort { margin-left: auto; flex: 0 1 auto; max-width: 48%; font-size: 0.75rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 639px) { .schnellstart { left: 0; right: auto; } }
+
+/* -------- Lagezentrum -------- */
+.zentrum {
+    width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none;
+    margin: 0; padding: 0; border: 0;
+    background: var(--bg-0);
+    color: var(--text-1);
+    overflow-y: auto; overscroll-behavior: contain;
+}
+.zentrum::backdrop { background: none; }
+.zentrum[open] { animation: zentrum-auf 240ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes zentrum-auf { from { opacity: 0; transform: translateY(18px); } }
+/* Die Lage färbt den Raum: grün, gelb oder rot von oben links */
+.zentrum__innen::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(1000px 520px at 6% -6%, color-mix(in srgb, var(--s-ok) 24%, transparent), transparent 72%);
+}
+.zentrum__innen[data-s="warn"]::before { background: radial-gradient(1100px 560px at 6% -6%, color-mix(in srgb, var(--s-warn) 30%, transparent), transparent 72%); }
+.zentrum__innen[data-s="down"]::before { background: radial-gradient(1300px 680px at 6% -6%, color-mix(in srgb, var(--s-down) 40%, transparent), transparent 74%); }
+.zentrum__innen { position: relative; z-index: 0; max-width: 1320px; margin: 0 auto; padding: calc(22px + env(safe-area-inset-top)) clamp(14px, 3vw, 36px) 40px; }
+.zentrum__kopf { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
+.zentrum__kopf > div { flex: 1; min-width: 0; }
+.zentrum__kopf h2 { margin: 0; font-size: clamp(1.7rem, 4.4vw, 3.1rem); font-weight: 750; letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance; }
+.zentrum__kopf p { margin: 7px 0 0; color: var(--text-2); font-size: 0.9rem; }
+.z-ring { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; flex-shrink: 0; color: #fff; background: var(--s-ok); box-shadow: 0 0 0 9px color-mix(in srgb, var(--s-ok) 22%, transparent), 0 0 60px color-mix(in srgb, var(--s-ok) 55%, transparent); }
+.zentrum__kopf[data-s="warn"] .z-ring { background: var(--s-warn); box-shadow: 0 0 0 9px color-mix(in srgb, var(--s-warn) 24%, transparent), 0 0 60px color-mix(in srgb, var(--s-warn) 50%, transparent); }
+.zentrum__kopf[data-s="down"] .z-ring { background: var(--s-down); box-shadow: 0 0 0 9px color-mix(in srgb, var(--s-down) 24%, transparent), 0 0 70px color-mix(in srgb, var(--s-down) 65%, transparent); }
+.z-ring .ico { width: 38px; height: 38px; stroke-width: 2.2; }
+.zentrum__raster { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.zentrum__raster > div { display: grid; gap: 14px; }
+.zentrum__raster > div:empty { display: none; }
+@media (min-width: 760px)  { .zentrum__raster { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .zentrum__raster { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr); } }
+.z-karte { padding: 16px 18px; border-radius: var(--r-lg); background: var(--surface-strong); border: 1px solid var(--border); overflow: hidden; }
+.z-karte h3 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; font-size: 0.95rem; font-weight: 650; }
+.z-karte h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.z-zahl { font-size: 0.82rem; padding: 1px 9px; border-radius: 99px; color: var(--text-1); background: color-mix(in srgb, var(--s-ok) 24%, transparent); }
+.z-zahl[data-s="warn"] { background: color-mix(in srgb, var(--s-warn) 30%, transparent); }
+.z-zahl[data-s="down"] { background: color-mix(in srgb, var(--s-down) 34%, transparent); }
+.z-dienste, .z-links, .z-warn { list-style: none; margin: 0; padding: 0; }
+.z-dienste li { display: flex; align-items: center; gap: 10px; min-height: 29px; border-top: 1px solid var(--linie); font-size: 0.84rem; }
+.z-dienste li:first-child, .z-links li:first-child a { border-top: 0; }
+.z-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-name em { font-style: normal; color: var(--text-3); font-size: 0.76rem; margin-left: 4px; }
+.z-dienste li[data-s="down"] .z-name { font-weight: 700; color: color-mix(in srgb, var(--s-down) 66%, var(--text-1)); }
+.z-wert, .z-up { font-size: 0.74rem; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.z-wert { width: 54px; } .z-up { width: 48px; color: var(--text-3); }
+@media (max-width: 480px) { .z-dienste .beats i:nth-child(-n+14) { display: none; } .z-up { display: none; } }
+.z-links a { display: flex; align-items: center; gap: 10px; min-height: 34px; border-top: 1px solid var(--linie); font-size: 0.86rem; }
+.z-links a:hover .z-name { text-decoration: underline; text-underline-offset: 3px; }
+.z-text { flex: 0 0 auto; max-width: 58%; font-size: 0.76rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.z-links a[data-lage="warn"] .z-text { color: color-mix(in srgb, var(--s-warn) 60%, var(--text-1)); }
+.z-links a[data-lage="down"] .z-text { color: color-mix(in srgb, var(--s-down) 66%, var(--text-1)); }
+.z-jetzt { display: flex; align-items: center; gap: 12px; }
+.z-jetzt strong { font-size: 3rem; font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
+.z-jetzt p { flex: 1; margin: 0; font-size: 0.9rem; line-height: 1.4; }
+.z-jetzt p span { color: var(--text-3); font-size: 0.78rem; }
+.bogen { width: 92px; flex-shrink: 0; display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 0.7rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.bogen svg { width: 100%; }
+.bogen .bahn { fill: none; stroke: var(--border-strong); stroke-width: 2; stroke-dasharray: 2 4; stroke-linecap: round; }
+.bogen .horizont { stroke: var(--border-strong); stroke-width: 1.5; }
+.bogen .sonne { fill: #f9b233; }
+.bogen .sonne.unten { fill: var(--text-3); }
+.verlauf { margin: 14px -18px -16px; --hc: 240; }
+.z-kurve { width: 100%; height: 84px; }
+.verlauf__achse { display: flex; justify-content: space-between; padding: 6px 18px 12px; font-size: 0.7rem; color: var(--text-3); background: color-mix(in srgb, oklch(0.7 0.14 240) 20%, transparent); }
+.verlauf__achse b { display: block; font-size: 0.84rem; color: var(--text-1); }
+.z-ruhig { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 0.88rem; }
+.z-ruhig .ico { width: 18px; height: 18px; color: var(--s-ok); stroke-width: 2.4; }
+.z-warn li { display: flex; gap: 10px; padding: 8px 0; font-size: 0.86rem; line-height: 1.4; }
+.z-warn .ico { width: 19px; height: 19px; color: var(--s-warn); }
+.z-warn li[data-stufe="3"] .ico, .z-warn li[data-stufe="4"] .ico { color: var(--s-down); }
+.kp-skala { height: 9px; border-radius: 99px; background: linear-gradient(90deg, #22b573 0 40%, #f5d124 55%, #f58b24 68%, #f0433f 84%, #b01acb); position: relative; margin: 14px 0 12px; }
+.z-quellen { margin: 16px 2px 0; font-size: 0.75rem; color: var(--text-2); }
+.z-quellen a { color: inherit; }
+.kp-skala i { position: absolute; top: -5px; left: calc(min(var(--kp), 9) / 9 * 100%); width: 5px; height: 19px; margin-left: -2px; border-radius: 3px; background: var(--text-1); box-shadow: 0 0 0 2px var(--bg-0); }
+.z-kp p { margin: 0; font-size: 0.86rem; }
+
+/* -------- Standby -------- */
+.standby { position: fixed; inset: 0; z-index: 300; background: #060a1a; color: #fff; cursor: pointer; overflow: hidden; outline: none; animation: standby-auf 900ms ease-out; }
+.standby[hidden] { display: none; }
+@keyframes standby-auf { from { opacity: 0; } }
+.im-standby .topbar, .im-standby main.page, .im-standby .site-foot { visibility: hidden; }
+.im-standby body { overflow: hidden; }
+.sb-himmel { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sb-inhalt {
+    position: absolute; left: clamp(24px, 6vw, 84px); top: clamp(26px, 9vh, 96px);
+    font-family: "DM Sans", var(--font-sans);
+    text-shadow: 0 2px 22px rgba(4, 10, 34, 0.45), 0 1px 3px rgba(4, 10, 34, 0.35);
+}
+.sb-inhalt p { margin: 0; }
+.sb-datum { font-size: clamp(1.1rem, 3vw, 2rem); font-weight: 500; }
+.sb-uhr { font-size: clamp(6rem, 27vw, 21rem); font-weight: 650; letter-spacing: -0.065em; line-height: 0.98; margin-left: -0.045em !important; }
+.sb-wetter { font-size: clamp(1.2rem, 3.2vw, 2.2rem); font-weight: 500; }
+.sb-lage { display: inline-flex; align-items: center; gap: 14px; margin-top: 14px !important; font-size: clamp(1rem, 2.4vw, 1.6rem); font-weight: 500; }
+.sb-lage:empty { display: none; }
+.sb-lage .led { width: 15px; height: 15px; }
+.standby[data-s="down"] .sb-lage { padding: 12px 24px 12px 20px; border-radius: 99px; background: #c81e1c; text-shadow: none; }
+.standby[data-s="down"] .sb-lage .led { background: #fff; box-shadow: none; }
+.standby.gedimmt::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.58); }
+
+/* -------- Einrichten -------- */
+.live-form__felder { margin: 16px 0; }
+.ortsuche { display: flex; gap: 8px; }
+.ortsuche__treffer { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.8rem; color: var(--text-2); }
+.quellen { margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); }
+.quellen legend { padding: 0 6px; font-size: 0.8rem; font-weight: 600; }
+.quellen p { margin: 0 0 8px; font-size: 0.78rem; line-height: 1.45; }
+.quellen .checkbox { display: flex !important; padding: 5px 0; }
+.quellen em { font-style: normal; font-size: 0.78rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .zentrum[open], .standby { animation: none; }
+}
+@media print { .standby, .zentrum, .lage, .himmel { display: none !important; } }

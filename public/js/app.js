@@ -29,9 +29,10 @@ const STYLE_KEY = 'cms-style';
 // und wirft dann schon beim Zugriff — Theme/Stil gelten dann nur bis zum
 // Neuladen, die App läuft trotzdem.
 const store = {
-    get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-    set(key, value) { try { localStorage.setItem(key, value); } catch { /* nur für diese Sitzung */ } },
-    remove(key) { try { localStorage.removeItem(key); } catch { /* egal */ } },
+    ram: {},
+    get(key) { try { return localStorage.getItem(key); } catch { return this.ram[key] ?? null; } },
+    set(key, value) { try { localStorage.setItem(key, value); } catch { this.ram[key] = value; } },
+    remove(key) { try { localStorage.removeItem(key); } catch { delete this.ram[key]; } },
 };
 
 // Öffentliche Demo (GitHub Pages, kein PHP): tools/build-demo.sh rendert
@@ -43,18 +44,17 @@ const DEMO_PASSWORD = '1234';
 const DEMO_REPO = 'https://github.com/Bingerminger/RookyCMS';
 const DEMO_MSG = 'In der Demo wird nichts gespeichert — RookyCMS selbst installieren: siehe GitHub.';
 
-// Auswählbare Stile. Jeder hat im CSS eine Tag- und Nachtvariante
-// ([data-style="…"][data-theme="…"]); swatch = zwei repräsentative
-// Farben (Fläche + Akzent) für die Vorschau im Popover. Dieselbe Liste
+// Auswählbare Stile, jeder mit Tag- und Nachtansicht (css/themes.css; die
+// Vorschaubilder im Menü sind reines CSS, Klasse stil--<id>). Dieselbe Liste
 // steht im Vor-Paint-Skript in index.php (tools/selftest.php prüft beides).
 const STYLES = [
-    { id: 'aurora',   label: 'Aurora',   swatch: ['#1a1540', '#e8833a'] },
-    { id: 'klar',     label: 'Klar',     swatch: ['#f5f5f7', '#0071e3'] },
-    { id: 'minze',    label: 'Minze',    swatch: ['#eef1f5', '#18b48a'] },
-    { id: 'schiefer', label: 'Schiefer', swatch: ['#f6f8fa', '#2563eb'] },
+    { id: 'aurora',  label: 'Aurora' },
+    { id: 'energie', label: 'Energie' },
+    { id: 'himmel',  label: 'Himmel' },
+    { id: 'prisma',  label: 'Prisma' },
 ];
-// Stile bis 1.2 → ihre Nachfolger (gespeicherte Auswahl bleibt sinnvoll)
-const LEGACY_STYLES = { mono: 'klar', fluent: 'klar', nord: 'schiefer', ubuntu: 'minze' };
+// Frühere Stile → ihre Nachfolger (gespeicherte Auswahl bleibt sinnvoll)
+const LEGACY_STYLES = { mono: 'energie', fluent: 'energie', nord: 'energie', klar: 'energie', schiefer: 'energie', ubuntu: 'prisma', minze: 'prisma' };
 
 class CMS {
     constructor() {
@@ -70,6 +70,8 @@ class CMS {
         this.draggingId = null;
         this.firstRender = true;
         this.previewSeq = 0;
+        this.imageReady = null;  // läuft gerade das Verkleinern eines Fotos?
+        this.lastFocus = null;   // wohin der Fokus nach dem Modal zurückgeht
         // Demo: zuletzt „gespeicherte" Reihenfolge, damit ein abgebrochenes
         // Verschieben wie im Echtbetrieb zurückspringt.
         this.demoSaved = this.entries.slice();
@@ -81,14 +83,10 @@ class CMS {
         // Kategorie-Metadaten (Label/Icon/Hue) aus den PHP-gerenderten Chips lesen
         this.categories = {};
         document.querySelectorAll('#filter-chips .chip').forEach(chip => {
-            const label = Array.from(chip.childNodes)
-                .filter(n => n.nodeType === Node.TEXT_NODE)
-                .map(n => n.textContent.trim())
-                .join(' ').trim();
             this.categories[chip.dataset.category] = {
-                label: label || chip.dataset.category,
-                icon: chip.querySelector('.chip__icon')?.textContent || '',
+                label: chip.querySelector('.chip__label')?.textContent.trim() || chip.dataset.category,
                 hue: chip.style.getPropertyValue('--hue').trim() || '220',
+                h: chip.style.getPropertyValue('--h').trim() || '262',
             };
         });
 
@@ -97,6 +95,7 @@ class CMS {
 
     init() {
         if (DEMO) this.showDemoBanner();
+        this.live = new Live(this); // Status, Wetter, Himmel, Lagezentrum, Standby (js/live.js)
         this.bindTheme();
         this.bindStyle();
         this.bindSearch();
@@ -109,6 +108,10 @@ class CMS {
         this.bindKeyboard();
         this.render();
         this.setupPolling();
+        this.live.start();
+        // Die Schrift der Stile Energie und Prisma trifft nach dem ersten Bild
+        // ein und läuft anders — danach neu messen, sonst passen die Höhen nicht.
+        document.fonts?.addEventListener?.('loadingdone', () => this.layoutTiles());
 
         // Bei Größen-/Orientierungswechsel ändern sich Umbrüche → neu messen.
         // WICHTIG: nur auf BREITEN-Änderung reagieren — iOS Safari feuert
@@ -167,8 +170,9 @@ class CMS {
     }
 
     tileHTML(e) {
-        const cat = this.categories[e.category] || this.categories.all || { label: e.category, hue: '220' };
-        const tooltip = this.esc((e.title + '\n\n' + (e.plain || '')).trim());
+        const cat = this.categories[e.category] || this.categories.all || { label: e.category, hue: '220', h: '262' };
+        const id = this.esc(e.id);
+        const tone = e.tone || { h: 260, k: 1, photo: true };
         const tags = (e.tags || []).slice(0, 4)
             .map(t => `<span class="tag">#${this.esc(t)}</span>`).join('');
         const cover = e.image
@@ -181,13 +185,13 @@ class CMS {
             : '<span></span>';
 
         return `<article
-            class="tile size-${this.esc(e.size)} tile--${this.esc(e.category)}${e.image ? ' has-image' : ''}"
-            data-id="${this.esc(e.id)}" data-category="${this.esc(e.category)}"
-            style="--hue: ${this.esc(cat.hue)}" draggable="true"
-            title="${tooltip}" aria-label="${tooltip}">
+            class="tile size-${this.esc(e.size)} tile--${this.esc(e.category)}${e.image ? ' has-image' : ''}${e.image && tone.photo ? ' is-photo' : ''}"
+            data-id="${id}" data-category="${this.esc(e.category)}"
+            style="--hue: ${this.esc(cat.hue)}; --h: ${Number(tone.h)}; --k: ${Number(tone.k)}; --hc: ${this.esc(cat.h)}" draggable="true" aria-labelledby="t-${id}">
             ${cover}
+            <svg class="ico tile__mark" aria-hidden="true"><use href="#k-${this.esc(e.category)}"/></svg>
             <div class="tile__head">
-                <span class="tile__badge"><span class="dot"></span>${this.esc(cat.label)}</span>
+                <span class="tile__badge"><span class="dot"></span><svg class="ico" aria-hidden="true"><use href="#k-${this.esc(e.category)}"/></svg>${this.esc(cat.label)}</span>
                 ${tags ? `<div class="tile__tags">${tags}</div>` : ''}
                 ${e.featured ? '<span class="tile__star" title="Hervorgehoben">★</span>' : ''}
                 <div class="tile__actions">
@@ -202,10 +206,11 @@ class CMS {
                     </button>
                 </div>
             </div>
-            <h3 class="tile__title">${this.esc(e.title)}</h3>
+            <h3 class="tile__title" id="t-${id}">${this.esc(e.title)}</h3>
             <div class="tile__body">${e.html || ''}</div>
             <div class="tile__foot">
                 ${link}
+                <span class="tile__live"></span>
                 <span class="tile__date">${this.esc(this.formatDate(e.created_at))}</span>
             </div>
         </article>`;
@@ -227,6 +232,7 @@ class CMS {
         if (none) none.hidden = visible.length > 0 || this.entries.length === 0;
 
         this.updateCategoryCounts();
+        this.live.apply(); // vor dem Messen — ändert aber nie eine Höhe
         this.layoutTiles();
         // instant statt smooth — das CSS hat scroll-behavior: smooth,
         // der Restore darf aber keine sichtbare Scroll-Animation auslösen
@@ -267,7 +273,8 @@ class CMS {
     updateCategoryCounts() {
         const counts = { all: this.entries.length };
         this.entries.forEach(e => {
-            counts[e.category] = (counts[e.category] || 0) + 1;
+            // „Alle" ist zugleich eine Kategorie (Vorauswahl) — sonst zählte sie doppelt
+            if (e.category !== 'all') counts[e.category] = (counts[e.category] || 0) + 1;
         });
         document.querySelectorAll('[data-count]').forEach(el => {
             el.textContent = counts[el.dataset.count] ?? 0;
@@ -298,6 +305,7 @@ class CMS {
             const theme = m === 'system' ? (mq?.matches ? 'light' : 'dark') : m;
             document.documentElement.setAttribute('data-theme', theme);
             badge.hidden = m !== 'system';
+            this.live.paintSky();
             const label = `Darstellung: ${MODE_LABEL[m]}`;
             btn.title = label;
             btn.setAttribute('aria-label', label);
@@ -343,12 +351,12 @@ class CMS {
         const menu = document.getElementById('style-menu');
         if (!toggle || !menu) return;
 
-        menu.innerHTML = STYLES.map(s => `
-            <button type="button" class="style-opt" role="menuitemradio" data-style-id="${s.id}" aria-checked="false">
-                <span class="style-opt__sw" style="background: linear-gradient(135deg, ${s.swatch[0]} 0%, ${s.swatch[0]} 48%, ${s.swatch[1]} 52%, ${s.swatch[1]} 100%)"></span>
+        menu.innerHTML = `<div class="stile" role="radiogroup" aria-label="Stil">${STYLES.map(s => `
+            <button type="button" class="style-opt" role="radio" data-style-id="${s.id}" aria-checked="false">
+                <span class="stil stil--${s.id}" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span class="style-opt__name">${s.label}</span>
-                <svg class="style-opt__check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>`).join('');
+            </button>`).join('')}</div><div class="style-menu__extra"></div>`;
+        this.live.menu(menu.querySelector('.style-menu__extra'), () => { close(); toggle.focus({ preventScroll: true }); });
 
         const opts = Array.from(menu.querySelectorAll('.style-opt'));
         const markActive = (id) => opts.forEach(o => {
@@ -371,9 +379,10 @@ class CMS {
             document.documentElement.setAttribute('data-style', id);
             store.set(STYLE_KEY, id);
             markActive(id);
-            close();
-            // Stile ändern Kachelhöhen (Bild als Kopfband, Schriften) → neu messen
+            // Menü bleibt offen: Stile will man vergleichen. Schriften laufen
+            // unterschiedlich → neu messen.
             this.layoutTiles();
+            this.live.paintSky();
             this.syncBrowserColors();
         }));
 
@@ -382,13 +391,14 @@ class CMS {
             if (!menu.hidden && !menu.contains(e.target) && !toggle.contains(e.target)) close();
         });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !menu.hidden) close();
+            if (e.key === 'Escape' && !menu.hidden) { close(); toggle.focus(); }
         });
     }
 
     // ---------- Search & Filter ----------
     bindSearch() {
         const input = document.getElementById('search');
+        this.bindSchnellstart(input);
         let timer = null;
         input.addEventListener('input', (e) => {
             clearTimeout(timer);
@@ -399,12 +409,99 @@ class CMS {
         });
     }
 
+    /**
+     * Schnellstart: Unter dem Suchfeld stehen die passenden LINKS aus allen
+     * Kacheln — meistbenutzte zuerst, ohne Eingabe die Favoriten dieses
+     * Geräts. „unifi", Enter, offen: kein Suchen nach dem richtigen „Hier".
+     */
+    bindSchnellstart(input) {
+        const box = document.getElementById('schnellstart');
+        const oft = () => { try { return JSON.parse(store.get('cms-oft') || '{}') || {}; } catch { return {}; } };
+        let treffer = [], aktiv = -1;
+
+        const zeigen = (offen) => {
+            box.hidden = !offen;
+            input.setAttribute('aria-expanded', offen ? 'true' : 'false');
+            if (!offen) { aktiv = -1; input.removeAttribute('aria-activedescendant'); }
+        };
+        const markieren = (i) => {
+            aktiv = i;
+            box.querySelectorAll('[role=option]').forEach((el, n) => {
+                el.setAttribute('aria-selected', n === i ? 'true' : 'false');
+                if (n === i) { input.setAttribute('aria-activedescendant', el.id); el.scrollIntoView({ block: 'nearest' }); }
+            });
+        };
+        const suchen = () => {
+            const worte = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            const zaehler = oft();
+            treffer = this.linkIndex()
+                .filter(l => worte.every(w => l.hay.includes(w)))
+                .map(l => ({ ...l, n: zaehler[l.url] || 0, kopf: worte.length && l.label.toLowerCase().startsWith(worte[0]) ? 1 : 0 }))
+                .filter(l => worte.length || l.n > 0)
+                .sort((a, b) => b.kopf - a.kopf || b.n - a.n)
+                .slice(0, 8);
+            box.innerHTML = (worte.length ? '' : '<p class="schnellstart__titel">Oft geöffnet</p>') + treffer.map((l, i) => `
+                <a role="option" id="ss-${i}" aria-selected="false" class="schnellstart__link" href="${this.esc(l.url)}" target="_blank" rel="noopener" tabindex="-1">
+                    ${this.live.ledHTML(l.url)}<span class="schnellstart__name">${this.esc(l.label)}</span><span class="schnellstart__ort">${this.esc(l.ort)}</span></a>`).join('');
+            zeigen(treffer.length > 0);
+        };
+
+        input.addEventListener('input', suchen);
+        input.addEventListener('focus', suchen);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { if (!box.hidden) { e.stopPropagation(); zeigen(false); } else input.blur(); return; }
+            if (box.hidden || !treffer.length) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                markieren((aktiv + (e.key === 'ArrowDown' ? 1 : -1) + treffer.length) % treffer.length);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                box.querySelectorAll('[role=option]')[Math.max(aktiv, 0)]?.click();
+            }
+        });
+        document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#search-box')) zeigen(false); });
+        // Jeder geöffnete Link zählt für die Reihenfolge (nur auf diesem Gerät)
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest('.tile__body a, .tile__link, .schnellstart__link, .zentrum a');
+            if (!a) return;
+            const z = oft(), url = a.getAttribute('href');
+            z[url] = (z[url] || 0) + 1;
+            store.set('cms-oft', JSON.stringify(Object.fromEntries(Object.entries(z).sort((x, y) => y[1] - x[1]).slice(0, 60))));
+            if (a.closest('#schnellstart')) zeigen(false);
+        });
+    }
+
+    /** Alle Links aller Kacheln. „Hier" & Co. sagen nichts — dann hilft der Kacheltitel. */
+    linkIndex() {
+        if (this.links?.version === this.version && this.links.count === this.entries.length) return this.links.liste;
+        const liste = [], gesehen = new Set();
+        const dazu = (url, text, e) => {
+            if (!url || gesehen.has(url)) return;
+            gesehen.add(url);
+            let host = '';
+            try { host = new URL(url, location.href).hostname.replace(/^www\./, ''); } catch { /* bleibt leer */ }
+            const nichtssagend = !text || /^(hier|öffnen|link|direkt|klick|mehr)$/i.test(text);
+            const titel = e.title.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').trim();
+            const label = nichtssagend ? titel : text;
+            liste.push({ url, label, ort: nichtssagend ? host : titel, hay: `${label} ${titel} ${host} ${(e.tags || []).join(' ')}`.toLowerCase() });
+        };
+        for (const e of this.entries) {
+            dazu(e.href, '', e);
+            const t = document.createElement('template');
+            t.innerHTML = e.html || '';
+            t.content.querySelectorAll('a[href]').forEach(a => dazu(a.getAttribute('href'), a.textContent.trim(), e));
+        }
+        this.links = { version: this.version, count: this.entries.length, liste };
+        return liste;
+    }
+
     bindFilters() {
         document.querySelectorAll('#filter-chips .chip').forEach(chip => {
             chip.addEventListener('click', () => {
                 document.querySelectorAll('#filter-chips .chip')
-                    .forEach(c => c.classList.remove('is-active'));
+                    .forEach(c => { c.classList.remove('is-active'); c.setAttribute('aria-pressed', 'false'); });
                 chip.classList.add('is-active');
+                chip.setAttribute('aria-pressed', 'true');
                 this.filter = chip.dataset.category;
                 this.render();
             });
@@ -456,7 +553,34 @@ class CMS {
             if (!this.draggingId) return;
             e.preventDefault();
             const targetTile = e.target.closest('.tile');
-            this.moveEntry(this.draggingId, targetTile, e);
+            // Vor dem Verschieben freigeben: moveEntry rendert neu, die gezogene
+            // Kachel ist dann weg und ihr dragend erreicht das Grid nie. Bis 1.3
+            // blieb draggingId gesetzt, und das Polling stand bis zum Neuladen.
+            const id = this.draggingId;
+            this.draggingId = null;
+            this.moveEntry(id, targetTile, e);
+        });
+
+        // Tastatur: Griff fokussieren, Pfeiltasten schieben, Enter (oder
+        // Verlassen des Griffs) speichert — erst dann kommt die Passwortfrage.
+        this.grid.addEventListener('keydown', (e) => {
+            const griff = e.target.closest('.js-grip');
+            if (!griff) return;
+            const id = griff.closest('.tile').dataset.id;
+            const schritt = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+            if (e.key === 'Enter' && this.draggingId) { e.preventDefault(); this.draggingId = null; this.persistOrder(); }
+            if (!schritt) return;
+            e.preventDefault();
+            const from = this.entries.findIndex(en => en.id === id), to = from + schritt;
+            if (to < 0 || to >= this.entries.length) return;
+            this.draggingId = null; // das Neurendern löst focusout aus, das ist kein Verlassen
+            this.entries.splice(to, 0, ...this.entries.splice(from, 1));
+            this.render();
+            this.draggingId = id;
+            this.grid.querySelector(`[data-id="${id}"] .js-grip`)?.focus();
+        });
+        this.grid.addEventListener('focusout', (e) => {
+            if (e.target.closest('.js-grip') && this.draggingId && e.relatedTarget) { this.draggingId = null; this.persistOrder(); }
         });
     }
 
@@ -470,8 +594,11 @@ class CMS {
         const from = this.entries.findIndex(en => en.id === id);
         if (from < 0) return;
 
+        // Kurz angefasst und auf sich selbst losgelassen: nichts verschieben
+        if (targetTile?.dataset.id === id) return;
+
         let to;
-        if (!targetTile || targetTile.dataset.id === id) {
+        if (!targetTile) {
             to = this.entries.length - 1; // Freiraum → ans Ende
         } else {
             const targetId = targetTile.dataset.id;
@@ -524,8 +651,10 @@ class CMS {
     // ---------- Modal ----------
     bindModal() {
         this.modal.querySelectorAll('[data-close]').forEach(el =>
-            el.addEventListener('click', () => this.closeModal())
+            // Daneben getippt (Tastatur weg wollen) ist kein „Verwerfen"
+            el.addEventListener('click', () => { if (!el.matches('.modal__backdrop') || this.darfZu()) this.closeModal(); })
         );
+        ['input', 'pointerdown', 'keydown'].forEach(ev => this.modal.addEventListener(ev, () => this.ruheUhr()));
 
         document.getElementById('auth-form').addEventListener('submit', (e) => {
             e.preventDefault();
@@ -546,18 +675,24 @@ class CMS {
     bindKeyboard() {
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && !this.modal.hidden) {
-                this.closeModal();
+                if (this.darfZu()) this.closeModal();
+                return;
+            }
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && this.modal.hidden) {
+                e.preventDefault();
+                document.getElementById('search').focus();
+                return;
             }
             const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
             if (e.key === '/' && !typing && this.modal.hidden) {
                 e.preventDefault();
                 document.getElementById('search').focus();
             }
-            if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey
-                && !typing && this.modal.hidden) {
-                e.preventDefault();
-                this.openCreate();
-            }
+            if (e.metaKey || e.ctrlKey || e.altKey || typing || !this.modal.hidden || this.live.imVordergrund()) return;
+            const taste = e.key.toLowerCase();
+            if (taste === 'n') { e.preventDefault(); this.openCreate(); }
+            if (taste === 'l') { e.preventDefault(); this.live.zentrumOeffnen(); }
+            if (taste === 's') { e.preventDefault(); this.live.standby(true); }
         });
     }
 
@@ -569,19 +704,59 @@ class CMS {
 
     openModal(slot) {
         this.showSlot(slot);
+        if (this.modal.hidden) this.lastFocus = document.activeElement;
         this.modal.hidden = false;
-        this.modal.setAttribute('aria-hidden', 'false');
+        // Der Rest der Seite ist solange nicht erreichbar (Tab-Taste, Screenreader)
+        this.hinterModal(true);
+        this.ruheUhr();
         requestAnimationFrame(() => {
-            const focusable = this.modal.querySelector('.modal__slot.is-active input, .modal__slot.is-active textarea, .modal__slot.is-active select, .modal__slot.is-active button.btn--primary, .modal__slot.is-active button.btn--danger');
+            const focusable = this.modal.querySelector('.modal__slot.is-active input:not([type=hidden]), .modal__slot.is-active textarea, .modal__slot.is-active select, .modal__slot.is-active button.btn--primary, .modal__slot.is-active button.btn--danger');
             focusable?.focus();
         });
+    }
+
+    /** Stand des Formulars, um ungespeicherte Eingaben zu erkennen. */
+    formStand() {
+        return JSON.stringify([...new FormData(document.getElementById('entry-form'))].map(([k, v]) => [k, v instanceof File ? v.name + v.size : v]));
+    }
+
+    formOffen() {
+        return !this.modal.hidden && !!this.modal.querySelector('.modal__slot.is-active[data-slot=form]');
+    }
+
+    /** Esc oder Tipp neben das Formular: bei ungespeicherten Eingaben nicht einfach zumachen. */
+    darfZu() {
+        if (!this.formOffen() || this.formStand() === this.formAnfang) return true;
+        this.toast('Noch nicht gespeichert — „Abbrechen" verwirft die Eingaben', 'info');
+        return false;
+    }
+
+    /**
+     * Drei Minuten ohne Eingabe: Das Wand-Tablet gehört allen, ein offener
+     * Dialog darf nicht angemeldet stehen bleiben (und hält das Polling an).
+     * Angefangene Eingaben bleiben, nur das Passwort ist dann weg.
+     */
+    ruheUhr() {
+        clearTimeout(this.ruheTimer);
+        this.ruheTimer = setTimeout(() => {
+            if (this.modal.hidden) return;
+            if (this.formOffen() && this.formStand() !== this.formAnfang) this.pwd = null;
+            else this.closeModal();
+        }, 180000);
+    }
+
+    hinterModal(sperren) {
+        document.querySelectorAll('.topbar, main.page, .site-foot').forEach(el => { el.inert = sperren; });
     }
 
     closeModal() {
         // Wurde der Passwort-Dialog abgebrochen (bevor die Aktion lief)?
         const authAborted = this.pendingAuthFn !== null;
+        clearTimeout(this.ruheTimer);
         this.modal.hidden = true;
-        this.modal.setAttribute('aria-hidden', 'true');
+        this.hinterModal(false);
+        if (this.lastFocus?.isConnected) this.lastFocus.focus({ preventScroll: true });
+        this.lastFocus = null;
         this.pendingAuthFn = null;
         // Abmelden: nach Speichern/Löschen wie auch bei Abbruch wird das
         // Passwort verworfen — die nächste Aktion fragt wieder danach.
@@ -646,6 +821,7 @@ class CMS {
             this.resetForm();
             document.querySelector('[data-form-title]').textContent = 'Neue Kachel';
             document.querySelector('[data-form-sub]').textContent = 'Markdown wird unterstützt.';
+            this.formAnfang = this.formStand();
             this.openModal('form');
         });
     }
@@ -660,6 +836,7 @@ class CMS {
             this.resetForm();
             const form = document.getElementById('entry-form');
             form.querySelector('[name=id]').value = entry.id;
+            form.querySelector('[name=basis]').value = entry.updated_at || entry.created_at || '';
             form.querySelector('[name=title]').value    = entry.title    || '';
             form.querySelector('[name=text]').value     = entry.text     || '';
             form.querySelector('[name=link]').value     = entry.link     || '';
@@ -679,6 +856,7 @@ class CMS {
 
             document.querySelector('[data-form-title]').textContent = 'Kachel bearbeiten';
             document.querySelector('[data-form-sub]').textContent = `Zuletzt geändert: ${entry.updated_at || entry.created_at || '?'}`;
+            this.formAnfang = this.formStand();
             this.openModal('form');
         });
     }
@@ -687,6 +865,7 @@ class CMS {
         const form = document.getElementById('entry-form');
         form.reset();
         form.querySelector('[name=id]').value = '';
+        form.querySelector('[name=basis]').value = '';
         form.querySelector('[name=delete_image]').value = '0';
         document.getElementById('filedrop-preview').hidden = true;
         document.getElementById('filedrop-preview').src = '';
@@ -698,6 +877,8 @@ class CMS {
     }
 
     async submitEntry(form) {
+        await this.imageReady; // Foto wird noch verkleinert
+        if (!this.pwd && !DEMO) { this.reauth('form', () => this.submitEntry(form)); return; }
         const fd = new FormData(form);
         if (!fd.has('featured')) fd.append('featured', '0');
 
@@ -719,6 +900,8 @@ class CMS {
         } catch (err) {
             this.toast(err.message || 'Speichern fehlgeschlagen', 'error');
             if (err.status === 401) this.reauth('form', () => this.submitEntry(form));
+            // Auf einem anderen Gerät geändert: der zweite Druck auf „Speichern" gilt
+            if (err.status === 409) form.querySelector('[name=basis]').value = err.data?.basis || '';
         } finally {
             submitBtn.disabled = false;
             submitBtn.textContent = 'Speichern';
@@ -806,6 +989,9 @@ class CMS {
         // Speichern trotzdem mit hoch.
         const reject = (msg) => {
             input.value = '';
+            if (preview.src.startsWith('blob:')) { // Vorschau des Vorgängers, der nicht mehr im Feld steht
+                preview.src = ''; preview.hidden = true; remove.hidden = true; hint.style.display = '';
+            }
             this.toast(msg, 'error');
         };
         const handleFile = (file) => {
@@ -814,19 +1000,20 @@ class CMS {
                 reject('Nur Bilder erlaubt');
                 return;
             }
-            if (file.size > 2 * 1024 * 1024) {
-                reject('Datei zu groß (max. 2 MB)');
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                preview.src = e.target.result;
+            this.imageReady = this.shrinkImage(file).then((fertig) => {
+                if (fertig.size > 2 * 1024 * 1024) throw new Error('Datei zu groß (max. 2 MB)');
+                if (fertig !== file) {
+                    const dt = new DataTransfer();
+                    dt.items.add(fertig);
+                    input.files = dt.files;
+                }
+                if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+                preview.src = URL.createObjectURL(fertig);
                 preview.hidden = false;
                 remove.hidden = false;
                 hint.style.display = 'none';
                 delFlag.value = '0';
-            };
-            reader.readAsDataURL(file);
+            }).catch((err) => reject(err.message || 'Bild nicht lesbar'));
         };
 
         input.addEventListener('change', () => handleFile(input.files[0]));
@@ -856,6 +1043,38 @@ class CMS {
             hint.style.display = '';
             delFlag.value = '1';
         });
+    }
+
+    /**
+     * Fotos vor dem Hochladen auf 1600 px verkleinern. Ein iPad-Foto hat
+     * 3–5 MB und fiel bisher durch das 2-MB-Limit. Der Browser dreht es dabei
+     * gleich richtig herum. GIFs bleiben unverändert (Animation).
+     */
+    async shrinkImage(file) {
+        if (file.type === 'image/gif') return file;
+        const url = URL.createObjectURL(file);
+        try {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            const max = Math.max(img.naturalWidth, img.naturalHeight);
+            if (max <= 1600 && file.size <= 2 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+            const f = Math.min(1, 1600 / max);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.naturalWidth * f);
+            canvas.height = Math.round(img.naturalHeight * f);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff'; // JPEG kennt keine Transparenz
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.86));
+            if (!blob) throw new Error('Bild nicht lesbar');
+            return new File([blob], 'foto.jpg', { type: 'image/jpeg' });
+        } catch (err) {
+            throw new Error(err?.name === 'EncodingError' ? 'Bild nicht lesbar' : (err?.message || 'Bild nicht lesbar'));
+        } finally {
+            URL.revokeObjectURL(url);
+        }
     }
 
     // ---------- Leises Polling (statt Seiten-Reload) ----------
@@ -891,11 +1110,10 @@ class CMS {
     // ---------- Fetch helper ----------
     async fetchJSON(url, opts = {}) {
         if (DEMO) return this.demoFetch(url, opts);
-        const headers = opts.headers || {};
-        if (opts.authed && this.pwd) {
-            headers['X-Auth-Password'] = this.pwd;
-        }
-        const r = await fetch(url, { ...opts, headers });
+        // Im Formularfeld statt im Header: HTTP-Header übertragen kein UTF-8,
+        // ein Passwort mit Umlaut wäre beim Server falsch angekommen.
+        if (opts.authed && this.pwd) opts.body.set('password', this.pwd);
+        const r = await fetch(url, opts);
         let data = null;
         const ct = r.headers.get('content-type') || '';
         if (ct.includes('application/json')) {
@@ -909,6 +1127,7 @@ class CMS {
             }
             const err = new Error(data?.error || `HTTP ${r.status}`);
             err.status = r.status;
+            err.data = data;
             throw err;
         }
         if (data === null) {
@@ -937,7 +1156,11 @@ class CMS {
             case 'reorder':
                 this.demoSaved = this.entries.slice();
                 return { success: true, version: this.version, entries: this.demoSaved.slice() };
-            default: // save, delete
+            // Erfundenes Lagebild, eingebunden von tools/build-demo.sh (tools/demo-live.js)
+            case 'live':          return window.RookyDemo.lage(this.entries);
+            case 'live-settings': return window.RookyDemo.einstellungen();
+            case 'live-ort':      return window.RookyDemo.orte(body?.get('name'));
+            default: // save, delete, live-save
                 throw new Error(DEMO_MSG);
         }
     }
@@ -945,9 +1168,16 @@ class CMS {
     showDemoBanner() {
         const bar = document.createElement('div');
         bar.className = 'demo-banner';
-        bar.innerHTML = '<strong>Live-Demo</strong> — Filter, Suche, Stile, Verschieben und Bearbeiten ausprobieren '
-            + `(Passwort <code>${DEMO_PASSWORD}</code>). Gespeichert wird nichts. `
+        bar.innerHTML = '<strong>Live-Demo</strong> — vier Stile, Lagezentrum (L), Standby (S), Verschieben und Bearbeiten ausprobieren '
+            + `(Passwort <code>${DEMO_PASSWORD}</code>). Status und Wetter sind Beispielwerte, gespeichert wird nichts. `
+            + '<button type="button" class="demo-banner__knopf" aria-pressed="false">Störung simulieren</button> '
             + `<a href="${DEMO_REPO}" target="_blank" rel="noopener">RookyCMS selbst installieren ›</a>`;
+        bar.querySelector('button').addEventListener('click', (e) => {
+            window.RookyDemo.stoerung = !window.RookyDemo.stoerung;
+            e.target.setAttribute('aria-pressed', String(window.RookyDemo.stoerung));
+            e.target.textContent = window.RookyDemo.stoerung ? 'Störung beheben' : 'Störung simulieren';
+            this.live.holen();
+        });
         document.querySelector('main.page')?.prepend(bar);
     }
 

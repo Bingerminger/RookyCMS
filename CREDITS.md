@@ -7,31 +7,39 @@ MIT-Lizenz erschienen und bleiben unter ihr erhältlich.
 
 ## Mitgeliefert
 
-Nichts von Dritten. RookyCMS bindet keine Bibliotheken, Frameworks, Schriften
-oder Icon-Sätze ein:
+RookyCMS bindet keine Bibliotheken, Frameworks oder Icon-Sätze ein. Von
+Dritten stammt eine Schrift:
 
-- **Schriften:** die Systemschriften des Geräts (`system-ui`, `ui-monospace` …),
-  es wird keine Schriftdatei ausgeliefert oder nachgeladen.
-- **Icons und Logo:** eigene Inline-SVGs in `public/index.php` und
-  `public/js/app.js`.
+- **DM Sans** (`public/fonts/dm-sans.woff2`), Copyright 2014 The DM Sans Project
+  Authors, unter der [SIL Open Font License 1.1](public/fonts/OFL.txt). Die Stile
+  Energie und Prisma sowie die Standby-Uhr nutzen sie; sie liegt bei und wird nie von
+  fremden Servern geladen. Sonst gelten die Systemschriften des Geräts.
+- **Icons, Logo und Himmel:** eigene Zeichnungen in `public/Category.php`,
+  `public/index.php`, `public/js/app.js` und `public/js/himmel.js`.
 - **Demo-Bilder** (`demo-data/uploads/`): für das Projekt erzeugte Farbflächen,
   Verläufe und Muster.
 
 ## Dienste zur Laufzeit
 
-Keine. RookyCMS stellt keine Anfragen ins Internet — die Links, die du in
-Kacheln einträgst, öffnet erst dein Browser, wenn du sie anklickst.
+Ab Werk keine. Erst wenn du die Live-Daten einschaltest, fragt dein Server bei
+diesen Stellen nach — jeweils nur, wenn eine Kachel darauf verweist oder du es
+einrichtest:
+
+| Dienst | wofür | Bedingungen |
+|---|---|---|
+| [Open-Meteo](https://open-meteo.com/) | Wetter, Ortssuche | Daten unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), freier Zugang für nichtkommerzielle Nutzung; im Lagezentrum genannt |
+| [warnung.bund.de](https://warnung.bund.de/) (BBK) | Warnungen für deinen Kreis | amtliche Meldungen |
+| [NOAA SWPC](https://www.swpc.noaa.gov/) | Kp-Index | gemeinfrei (US-Behörde) |
+| öffentliche Statusseiten | Zustand der Dienste, die du verlinkst | jeweiliger Anbieter |
+
+Was dabei übertragen wird, steht in [docs/SECURITY.md](docs/SECURITY.md#live-daten-seit-20).
+Die Links in den Kacheln öffnet weiterhin erst dein Browser, wenn du sie anklickst.
 
 ## Vorbilder der Stile
 
-Die vier Stile sind eigene CSS-Farbsätze (seit 1.3.0; bis 1.2 gab es
-Graphit, Fluent, Ubuntu und Nord). Drei lehnen sich an bekannte Farbwelten an:
-
-| Stil | angelehnt an |
-|---|---|
-| **Klar** | die ruhige Grau-/Weiß-Anmutung von macOS und iOS mit Systemblau |
-| **Minze** | [cat-o-fit](https://github.com/Bingerminger/cat-o-fit) — Schwesterprojekt desselben Autors |
-| **Schiefer** | [Energietracker](https://github.com/Bingerminger/energietracker) — Schwesterprojekt desselben Autors |
-
-Übernommen sind nur einzelne Farbwerte, kein Code und keine Grafiken. Zu den
-Namen siehe [TRADEMARKS.md](TRADEMARKS.md).
+Die Stile sind eigene Entwürfe. **Energie** folgt der Gestaltung des
+[Energietrackers](https://github.com/Bingerminger/energietracker), eines
+Schwesterprojekts desselben Autors: Farbwelt, Schrift und Strichführung der
+Grafiken. Der Herzschlag-Balken im Kachelfuß folgt der Darstellung in
+[Uptime Kuma](https://github.com/louislam/uptime-kuma); Code oder Grafiken sind
+von dort nicht übernommen. Zu den Namen siehe [TRADEMARKS.md](TRADEMARKS.md).

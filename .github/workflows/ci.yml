@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php: ["8.3", "8.4"]
+        php: ["8.3", "8.4", "8.5"]
     steps:
       - uses: actions/checkout@v7
 
@@ -26,13 +26,13 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, json, fileinfo, gd
+          extensions: mbstring, json, fileinfo, gd, curl, exif
           coverage: none
 
       - name: Syntax
         run: |
           for f in public/*.php tools/*.php; do php -l "$f"; done
-          node --check public/js/app.js
+          for f in public/js/*.js tools/*.js; do node --check "$f"; done
 
       - name: Selbsttest
         run: php tools/selftest.php

@@ -6,8 +6,9 @@
 # auf einer Wegwerf-Kopie: Beim ersten Aufruf übernimmt RookyCMS wie bei jeder
 # Neuinstallation den Demo-Bestand aus demo-data/ (Kacheln + Bilder). Die so
 # gerenderte Seite wird als index.html abgelegt — mit `data-demo` an <html>,
-# dazu css/, js/, die Bilder und die Lizenz. Im Browser beantwortet app.js
+# dazu css/, js/, Schrift, Bilder und die Lizenz. Im Browser beantwortet app.js
 # im Demo-Modus die API selbst (demoFetch): ausprobieren ja, speichern nein.
+# Das Lagebild (Status, Wetter) ist erfunden und kommt aus tools/demo-live.js.
 #
 #   bash tools/build-demo.sh                    # nach dist/demo
 #   bash tools/build-demo.sh /tmp/demo 8898     # Ziel, Port
@@ -52,11 +53,19 @@ case "$page" in *banner--error*) echo "Seite zeigt ein Fehlerbanner" >&2; exit 1
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
-printf '%s' "$page" | sed 's/<html lang="de"/<html lang="de" data-demo/' > "$OUT/index.html"
+printf '%s' "$page" | sed -e 's/<html lang="de"/<html lang="de" data-demo/' \
+  -e 's#</head>#<script src="js/demo-live.js" defer></script></head>#' > "$OUT/index.html"
 grep -q '<html lang="de" data-demo' "$OUT/index.html" || { echo "data-demo nicht gesetzt" >&2; exit 1; }
+grep -q 'js/demo-live.js' "$OUT/index.html" || { echo "demo-live.js nicht eingebunden" >&2; exit 1; }
 
-cp -R "$WORK/app/public/css" "$WORK/app/public/js" "$WORK/app/public/uploads" "$OUT/"
-cp "$WORK/app/public/favicon.png" "$ROOT/LICENSE" "$OUT/"
+for d in css js fonts uploads; do cp -R "$WORK/app/public/$d" "$OUT/"; done
+cp "$WORK/app/public/"{favicon.png,icon-180.png,icon-512.png,manifest.webmanifest} "$ROOT/LICENSE" "$OUT/"
+cp "$ROOT/tools/demo-live.js" "$OUT/js/"
+
+# Alles, worauf Seite und Stile lokal verweisen, muss auch da sein
+for ref in $(sed -nE 's/.*(href|src)="([a-z][^":?#]*\.[a-z0-9]+)[^"]*".*/\2/p' "$OUT/index.html" | sort -u); do
+  [ -f "$OUT/$ref" ] || { echo "Demo unvollständig: $ref fehlt" >&2; exit 1; }
+done
 touch "$OUT/.nojekyll"
 
 echo "Demo gebaut: $OUT — $got Kacheln, RookyCMS $(cat "$ROOT/VERSION"), $(du -sh "$OUT" | cut -f1)"

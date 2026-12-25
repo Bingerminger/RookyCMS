@@ -2,8 +2,8 @@
 
 ## Anforderungen
 
-- **PHP 8.3 oder neuer** (getestet mit 8.3, 8.4 und 8.5)
-- PHP-Extensions: `json`, `fileinfo` (Standard); **`gd` optional** — verkleinert große Upload-Bilder automatisch auf 1600 px
+- **PHP 8.3 oder neuer** (der Selbsttest läuft bei jedem Push auf 8.3, 8.4 und 8.5)
+- PHP-Extensions: `json`, `fileinfo` (Standard); **`gd` empfohlen** — liest den Farbton aus Kachelbildern und verkleinert große Uploads auf 1600 px; **`curl`** nur für die Live-Daten; `exif` optional — dreht Handyfotos richtig
 - Schreibrecht des Webserver-Users auf `public/data/` und `public/uploads/` (werden automatisch angelegt)
 - Kein Composer, keine Datenbank, kein Build-Schritt
 
@@ -19,7 +19,7 @@ php -S localhost:8000
 ## Variante 2: NAS (z. B. Synology Web Station)
 
 1. Projektordner in eine Web-Freigabe legen (z. B. `web/rookycms/`).
-2. In der Web Station ein PHP-Profil 8.3+ zuweisen; `fileinfo` ist Standard, `gd` empfohlen.
+2. In der Web Station ein PHP-Profil 8.3+ zuweisen; `fileinfo` ist Standard, `gd` empfohlen, für Live-Daten zusätzlich `curl` anhaken.
 3. Aufruf im Browser: `http://<nas>/rookycms/public`.
 
 Hinweise für diesen Unterverzeichnis-Betrieb:
@@ -81,7 +81,7 @@ Beim allerersten Aufruf ohne Datenbestand:
 1. `config.load.php` kopiert `config.example.php` → `config.php`.
 2. `CmsManager::seedIfEmpty()` übernimmt `demo-data/entries.json` als Startbestand und kopiert die Demo-Bilder nach `public/uploads/`.
 
-Der Seed läuft **nur**, wenn `public/data/entries.json` fehlt — eine bestehende Instanz (auch eine bewusst leergeräumte, deren Datei ja existiert) wird nie angefasst. Wer ohne Demo starten will: nach dem ersten Start alle Demo-Kacheln löschen, oder vor dem ersten Aufruf eine leere Liste anlegen (`echo '[]' > public/data/entries.json`).
+Der Seed läuft **nur**, wenn `public/data/entries.json` fehlt und es auch keine Backups gibt — eine bestehende Instanz (auch eine bewusst leergeräumte, deren Datei ja existiert) wird nie angefasst. Wer ohne Demo starten will: nach dem ersten Start alle Demo-Kacheln löschen, oder vor dem ersten Aufruf eine leere Liste anlegen (`echo '[]' > public/data/entries.json`).
 
 **Direkt nach der Installation: Passwort in `public/config.php` ändern.**
 
@@ -111,6 +111,23 @@ curl -s -o /dev/null -w '%{http_code}\n' http://<host>/<pfad>/data/entries.json 
 **Update auf 1.2.0:** Kacheltexte, die im Browser gespeichert wurden, tragen Windows-Zeilenenden (CRLF). Bis 1.1.0 gingen dadurch Absätze verloren; ab 1.2.0 werden sie beim Anzeigen und beim nächsten Speichern vereinheitlicht — betroffene Kacheln zeigen ihre Absätze danach wie vorgesehen, ohne Zutun.
 
 **Update auf 1.3.0:** Die Stile Graphit, Fluent, Ubuntu und Nord sind durch Klar, Minze und Schiefer ersetzt; eine gespeicherte Auswahl wechselt beim ersten Aufruf von selbst auf den Nachfolger (Graphit/Fluent → Klar, Nord → Schiefer, Ubuntu → Minze). Tag/Nacht startet auf jedem Gerät einmal im Automatikmodus und folgt dann dem Gerät — wer es fest will, tippt auf Sonne/Mond. Auf dem Anzeigegerät einmal neu laden.
+
+**Update auf 2.0.0:** Klar, Minze und Schiefer sind durch Energie, Himmel und Prisma ersetzt; eine gespeicherte Auswahl wechselt von selbst (Klar/Schiefer → Energie, Minze → Prisma). Aurora bleibt der Standard, nachts unverändert, tags neu. Der Datenbestand bleibt, wie er ist. Live-Daten sind nach dem Update aus.
+
+## Live-Daten
+
+Einschalten über das Palette-Menü → „Live-Daten einrichten" (siehe [README](../README.md#live-daten-einschalten)). Der **Server** muss die Ziele erreichen, nicht das Tablet: HTTPS nach draußen für Statusseiten und Wetter, und im eigenen Netz die freigegebenen Adressen samt Namensauflösung. Interne Namen wie `nas.internal` kennt ein NAS nur, wenn es denselben DNS-Server fragt.
+
+- **Uptime Kuma:** In der Kachel die öffentliche Statusseite verlinken (`http://<host>:3001/status/<name>`), nicht das Dashboard. Ein Konto ist nicht nötig.
+- **Regionalschlüssel** für Warnungen: zwölf Ziffern, z. B. aus dem [amtlichen Verzeichnis](https://www.xrepository.de/details/urn:de:bund:destatis:bevoelkerungsstatistik:schluessel:rs). Gewarnt wird je Kreis.
+- **Wetter** kommt von Open-Meteo, dessen freier Zugang nur für nichtkommerzielle Nutzung gedacht ist.
+- **Ausschalten:** Haken entfernen oder `public/data/live.json` löschen.
+
+## Auf dem Wand-Tablet
+
+- **Vollbild:** Seite über „Zum Home-Bildschirm" ablegen, dann läuft sie ohne Browserleiste.
+- **Standby:** im Palette-Menü 2, 5 oder 15 Minuten wählen. Den Bildschirm anlassen darf eine Webseite nur über HTTPS; ohne HTTPS die automatische Sperre des Tablets ausschalten.
+- Stil, Tag/Nacht und Standby merkt sich jedes Gerät selbst.
 
 ## Sicherung
 

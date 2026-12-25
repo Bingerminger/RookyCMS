@@ -5,9 +5,9 @@
 # RookyCMS
 
 **Das Ein-Seiten-Dashboard fürs Zuhause und kleine Teams.**
-Monitoring-, Info- und Link-Kacheln in einem Bento-Grid mit Glas-Optik — betrieben mit nichts als PHP und einer JSON-Datei. Keine Datenbank, kein Composer, kein Build-Schritt, keine externen Requests.
+Monitoring-, Info- und Link-Kacheln in einem Bento-Grid — auf Wunsch mit Live-Status von allem, was die Kacheln verlinken. Betrieben mit nichts als PHP und einer JSON-Datei: keine Datenbank, kein Composer, kein Build-Schritt.
 
-**▶ [Live-Demo ausprobieren](https://bingerminger.github.io/RookyCMS/)** — mit den 17 Beispiel-Kacheln, allen vier Stilen und dem Bearbeiten-Modal (Passwort `1234`), ganz ohne Installation. Gespeichert wird in der Demo nichts.
+**▶ [Live-Demo ausprobieren](https://bingerminger.github.io/RookyCMS/)** — mit den 17 Beispiel-Kacheln, allen vier Stilen, Lagezentrum (samt simulierter Störung) und dem Bearbeiten-Modal (Passwort `1234`), ganz ohne Installation. Status und Wetter sind dort Beispielwerte, gespeichert wird nichts.
 
 [![Version](https://img.shields.io/github/v/release/Bingerminger/RookyCMS?label=version&color=blue)](CHANGELOG.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00.svg)](https://buymeacoffee.com/bingerminger)
@@ -18,12 +18,14 @@ Monitoring-, Info- und Link-Kacheln in einem Bento-Grid mit Glas-Optik — betri
 
 Gebaut für den Dauerbetrieb auf einem **Wand- oder Küchen-Tablet im Intranet** (z. B. auf einem NAS): Eine Übersichtsseite zeigt alles, was der Haushalt oder das Team braucht — Monitoring-Status, Warnmeldungen, Wetter, interne Tools, Links. Bearbeitet wird direkt auf der Seite über ein einziges Modal.
 
+- **Zeigt, wie es steht.** Mit eingeschalteten Live-Daten bekommt jeder Monitoring-Link eine Leuchte: Uptime Kuma mit Herzschlag, Dienste im eigenen Netz, öffentliche Statusseiten, dazu Wetter, Warnungen des Bundes und Sonnenwetter. Das **Lagezentrum** fasst alles auf einem Schirm zusammen. Ab Werk aus.
 - **Eine Seite, ein Modal.** Anlegen, Bearbeiten, Löschen, Umsortieren — ohne Seiten-Reload, ohne Adminbereich.
 - **JSON statt Datenbank.** Der komplette Bestand lebt in `data/entries.json` — mit exklusivem Lock, atomarem Schreiben und automatischer Backup-Rotation trotzdem robust.
-- **Ruhig im Betrieb.** Statischer Aurora-Hintergrund, kein `backdrop-filter`, keine Endlos-Animationen — keine GPU-Dauerlast auf Tablets. Leises Polling aktualisiert nur bei echten Änderungen und ruht, solange der Bildschirm aus ist.
+- **Ruhig im Betrieb.** Statische Hintergründe, kein `backdrop-filter`, keine Endlos-Animationen — keine GPU-Dauerlast auf Tablets. Leises Polling aktualisiert nur bei echten Änderungen und ruht, solange der Bildschirm aus ist.
 - **Tablet-taugliche Sicherheit.** Kein dauerhaftes Eingeloggt-Sein: Jede Schreibaktion fragt das Passwort frisch ab, es wird nie gespeichert. Wer es durchprobieren will, wird nach fünf Fehlversuchen ausgebremst. Das Wand-Tablet darf öffentlich hängen.
-- **Vier Stile, Tag und Nacht von selbst.** Aurora (bunt, mit Glas-Optik) und drei leichte, flache Stile — Klar, Minze, Schiefer —, jeder mit Tag- und Nachtansicht. Tag und Nacht wechseln automatisch mit dem Gerät: Schaltet das Tablet abends auf dunkel, zieht das Dashboard mit.
-- **Läuft überall, wo PHP läuft.** PHP 8.3+, Systemschriften, keine CDNs — auch im Intranet ohne Internetzugang.
+- **Vier Stile, Tag und Nacht von selbst.** Aurora, Energie, Himmel und Prisma, jeder mit eigener Tag- und Nachtansicht. Himmel malt den echten Stand von Sonne und Mond, bei Bedarf mit Wolken, Regen oder Schnee. Jede Kachel ist in jedem Stil gleich groß.
+- **Standby fürs Wand-Tablet.** Nach ein paar ruhigen Minuten zeigt der Bildschirm Uhr, Himmel, Wetter und Lage; eine Berührung weckt ihn.
+- **Läuft überall, wo PHP läuft.** PHP 8.3+, keine CDNs, die einzige Schrift liegt bei — auch im Intranet ohne Internetzugang.
 
 ## Screenshots
 
@@ -31,17 +33,21 @@ Gebaut für den Dauerbetrieb auf einem **Wand- oder Küchen-Tablet im Intranet**
 |---|---|
 | ![Aurora, Nachtansicht](docs/screenshots/dashboard.jpg) | ![Aurora, Tagansicht](docs/screenshots/hell.jpg) |
 
-| Klar (Tag) | Klar (Nacht) |
+| Energie (Tag) | Energie (Nacht) |
 |---|---|
-| ![Stil Klar, Tagansicht](docs/screenshots/stil-klar.jpg) | ![Stil Klar, Nachtansicht](docs/screenshots/stil-klar-nacht.jpg) |
+| ![Stil Energie, Tagansicht](docs/screenshots/stil-energie.jpg) | ![Stil Energie, Nachtansicht](docs/screenshots/stil-energie-nacht.jpg) |
 
-| Minze (Tag) | Minze (Nacht) |
+| Himmel (Tag) | Himmel (Nacht) |
 |---|---|
-| ![Stil Minze, Tagansicht](docs/screenshots/stil-minze.jpg) | ![Stil Minze, Nachtansicht](docs/screenshots/stil-minze-nacht.jpg) |
+| ![Stil Himmel, Tagansicht](docs/screenshots/stil-himmel.jpg) | ![Stil Himmel, Nachtansicht](docs/screenshots/stil-himmel-nacht.jpg) |
 
-| Schiefer (Tag) | Schiefer (Nacht) |
+| Prisma (Tag) | Prisma (Nacht) |
 |---|---|
-| ![Stil Schiefer, Tagansicht](docs/screenshots/stil-schiefer.jpg) | ![Stil Schiefer, Nachtansicht](docs/screenshots/stil-schiefer-nacht.jpg) |
+| ![Stil Prisma, Tagansicht](docs/screenshots/stil-prisma.jpg) | ![Stil Prisma, Nachtansicht](docs/screenshots/stil-prisma-nacht.jpg) |
+
+| Lagezentrum (mit simulierter Störung) | Standby |
+|---|---|
+| ![Lagezentrum: Wetter, Uptime Kuma, Dienste draußen](docs/screenshots/lagezentrum.jpg) | ![Standby mit Uhr, Himmel und Lage](docs/screenshots/standby.jpg) |
 
 | Stil-Auswahl | Bearbeiten-Modal |
 |---|---|
@@ -49,7 +55,7 @@ Gebaut für den Dauerbetrieb auf einem **Wand- oder Küchen-Tablet im Intranet**
 
 <p align="center">
   <img src="docs/screenshots/mobile.jpg" alt="Smartphone, Aurora" width="280">
-  <img src="docs/screenshots/mobile-minze.jpg" alt="Smartphone, Minze" width="280">
+  <img src="docs/screenshots/mobile-himmel.jpg" alt="Smartphone, Himmel" width="280">
 </p>
 
 ### Die Stile
@@ -57,11 +63,11 @@ Gebaut für den Dauerbetrieb auf einem **Wand- oder Küchen-Tablet im Intranet**
 | Stil | Anmutung | Vorbild |
 |---|---|---|
 | **Aurora** | bunt, Glas-Optik über weichem Farbverlauf — der Standard | — |
-| **Klar** | ruhiges Grau, weiße Karten, Blau als Akzent | Apple (macOS/iOS) |
-| **Minze** | frisch und rund, randlose Karten, Minzgrün | cat-o-fit |
-| **Schiefer** | sachlich, Kategorie als Randstreifen, Beschriftung in Mono | Energietracker |
+| **Energie** | warmes Papier bzw. tiefes Blaugrau, eigene Kategorie-Grafiken, DM Sans | Energietracker |
+| **Himmel** | gemalte Landschaft unter dem echten Himmel: Sonne, Mond, Wetter | — |
+| **Prisma** | kräftige Farbflächen mit großem Zeichen der Kategorie | — |
 
-Die drei leichten Stile zeigen Kachelbilder als Kopfband in voller Farbe; die Kategoriefarbe steckt im Badge statt in der ganzen Kachel.
+Farbe kommt in den neuen Ansichten aus der Kachel selbst: Aus ihrem Bild wird nur der **Farbton** gelesen, Helligkeit und Sättigung bestimmt der Stil. Rot bleibt rot, aber nichts leuchtet mehr grell, und die Schrift hat überall mindestens 4,5:1 Kontrast (gemessen auf dem gemalten Untergrund; die unveränderte Nachtansicht von Aurora liegt an einzelnen Stellen darunter). Echte Fotos erscheinen am unteren Rand der Kachel.
 
 ## Schnellstart
 
@@ -87,13 +93,37 @@ Danach: **Passwort in `public/config.php` ändern**, Demo-Kacheln nach Belieben 
 | Neue Kachel | Button **„Neu"** oder Taste `N` |
 | Bearbeiten / Löschen | Icons auf der Kachel (bei Hover, auf Touch immer sichtbar) |
 | Verschieben | Kachel per Drag & Drop ziehen; Drop im Freiraum hängt ans Ende |
-| Suchen | `/` fokussiert die Suche (matcht Titel, Text, Tags) |
+| Mit der Tastatur verschieben | Griff der Kachel anwählen, Pfeiltasten, `Enter` speichert |
+| Schnellstart | `Strg`/`⌘` + `K` oder `/`: tippen, mit Pfeilen wählen, `Enter` öffnet — findet Kacheln **und jeden einzelnen Link** darin |
+| Lagezentrum | Lage-Anzeige oben links oder Taste `L` |
+| Standby | Taste `S`, oder von selbst nach 2, 5 oder 15 Minuten (Palette-Menü) |
 | Filtern | Kategorie-Chips in der Topbar, Zähler laufen live mit |
-| Stil | Palette-Button: Aurora, Klar, Minze oder Schiefer — mit Farbvorschau |
+| Stil | Palette-Button: Aurora, Energie, Himmel oder Prisma — mit Farbvorschau |
 | Tag / Nacht | Sonne/Mond-Button: **automatisch** (Standard, kleines „A" am Knopf) → immer hell → immer dunkel |
-| Modal schließen | `ESC` |
+| Modal schließen | `ESC` (nicht bei ungespeicherten Eingaben, dann „Abbrechen") |
 
 Jede Schreibaktion fragt das Passwort ab; nach dem Speichern (oder Abbrechen) ist man automatisch wieder abgemeldet. Stil und Tag/Nacht merkt sich jedes Gerät selbst. Im Automatikmodus folgt das Dashboard dem Hell/Dunkel-Modus des Geräts — auch, während es offen ist; das Symbol zeigt, was gerade gilt.
+
+### Live-Daten einschalten
+
+Palette-Menü → **Live-Daten einrichten** (fragt das Passwort ab):
+
+1. Haken bei „Live-Daten einschalten".
+2. Ort suchen — für Wetter, Sonnenstand und Himmel. Der Regionalschlüssel ist optional und schaltet die Warnungen des Bundes für deinen Kreis dazu.
+3. Unter „Dienste im eigenen Netz" anhaken, was der Server abfragen darf. Zur Auswahl stehen nur Adressen, die in deinen Kacheln vorkommen.
+
+Mehr ist nicht einzurichten: Was überwacht wird, ergibt sich aus den Links der Kacheln.
+
+| Link in einer Kachel | Was RookyCMS daraus macht |
+|---|---|
+| Statusseite von **Uptime Kuma** (`…/status/<name>`) | Dienste, Verfügbarkeit und Herzschlag |
+| Adresse im eigenen Netz | erreichbar oder nicht, Antwortzeit |
+| Statusseiten nach dem Statuspage-Muster (`status.….com`), Google Cloud, Apple, Azure, Microsoft 365 | „Alles in Betrieb" oder was gestört ist |
+| `warnung.bund.de` | Warnungen für deinen Kreis |
+| `spaceweatherlive.com` | Kp-Index, Chance auf Polarlicht |
+| Kachel der Kategorie **Wetter** | Temperatur und Verlauf der nächsten 24 Stunden |
+
+Rot wird die Lage nur bei Störungen im eigenen Haus, und erst nach dem zweiten Fehlversuch. Fremde Dienste und Warnungen färben höchstens gelb. Keine Kachel wird durch Live-Daten höher.
 
 ### Kachelgrößen (Bento)
 
@@ -135,21 +165,21 @@ Akzentfarbe und Raster-Dichte: `public/css/styles.css` (`--accent-h/-s/-l` bzw. 
 
 ## Installation & Betrieb
 
-Kurzfassung: Webroot auf `public/` zeigen lassen (oder das Projekt in einen Webserver-Ordner legen und `…/public` aufrufen), PHP 8.3+ mit Schreibrecht auf `public/data/` und `public/uploads/` — mehr braucht es nicht. GD ist optional (verkleinert große Upload-Bilder automatisch). Unter Apache sperrt die mitgelieferte `public/.htaccess` den Datenordner; für nginx steht die passende Regel in der Installationsanleitung.
+Kurzfassung: Webroot auf `public/` zeigen lassen (oder das Projekt in einen Webserver-Ordner legen und `…/public` aufrufen), PHP 8.3+ mit Schreibrecht auf `public/data/` und `public/uploads/` — mehr braucht es nicht. GD ist optional (liest Farbtöne aus Kachelbildern, verkleinert große Uploads), curl braucht es nur für die Live-Daten. Unter Apache sperrt die mitgelieferte `public/.htaccess` den Datenordner; für nginx steht die passende Regel in der Installationsanleitung.
 
 Details für NAS (Synology Web Station), Apache, nginx und Updates: **[docs/INSTALL.md](docs/INSTALL.md)**
 
 ## Technik
 
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — Rendering-Modell, Persistenz-Robustheit (Lock + atomares Schreiben + Backups), Polling, Masonry-Layout, Demo-Modus, Performance-Prinzipien
-- **[docs/API.md](docs/API.md)** — die sechs AJAX-Endpoints mit Beispielen
-- **[docs/SECURITY.md](docs/SECURITY.md)** — Auth-Modell, Drosselung, Bedrohungsannahmen, Upload-Härtung
+- **[docs/API.md](docs/API.md)** — alle AJAX-Endpoints mit Beispielen
+- **[docs/SECURITY.md](docs/SECURITY.md)** — Auth-Modell, Drosselung, Live-Daten, Bedrohungsannahmen, Upload-Härtung
 - **[CHANGELOG.md](CHANGELOG.md)** — Versionshistorie
 
-Stack: PHP 8.3+ (Enums, Readonly Properties, typed class constants), Vanilla JS (eine ES6-Klasse), CSS3 mit Custom Properties. Keine Abhängigkeiten.
+Stack: PHP 8.3+ (Enums, Readonly Properties, typed class constants), Vanilla JS, CSS3 mit Custom Properties und OKLCH. Keine Abhängigkeiten.
 
 ```
-public/                     Webroot: index.php, api.php, CmsManager.php, css/, js/, .htaccess
+public/                     Webroot: index.php, api.php, CmsManager.php, Live.php, css/, js/, fonts/, .htaccess
 demo-data/                  Demo-Kacheln + -Bilder (Startbestand beim Erststart)
 tools/selftest.php          Selbsttest ohne Abhängigkeiten: php tools/selftest.php
 tools/build-demo.sh         Öffentliche Demo als statische Seite (GitHub Pages)
@@ -164,7 +194,7 @@ RookyCMS ist aus einem privaten Hausinfo-Dashboard („SimpleCMS") hervorgegange
 
 ## Unterstützen
 
-RookyCMS ist unabhängig: keine Firma dahinter, keine Werbung, kein Cloud-Konto, keine Datensammlung — es läuft bei dir im Heimnetz und fragt niemanden. Wenn es dir den Alltag am Küchen-Tablet leichter macht und du etwas zurückgeben möchtest, kannst du mir [einen Kaffee spendieren](https://buymeacoffee.com/bingerminger) — ganz freiwillig. Sterne, Fehlermeldungen und Weitersagen helfen genauso.
+RookyCMS ist unabhängig: keine Firma dahinter, keine Werbung, kein Cloud-Konto, keine Datensammlung — es läuft bei dir im Heimnetz und fragt draußen nur nach, wenn du die Live-Daten einschaltest. Wenn es dir den Alltag am Küchen-Tablet leichter macht und du etwas zurückgeben möchtest, kannst du mir [einen Kaffee spendieren](https://buymeacoffee.com/bingerminger) — ganz freiwillig. Sterne, Fehlermeldungen und Weitersagen helfen genauso.
 
 ## Lizenz
 
@@ -176,4 +206,4 @@ Seit Version 1.2.0 steht RookyCMS unter der [GNU AGPL v3.0 oder neuer](LICENSE).
 
 Versionen bis 1.1.0 bleiben unter der MIT-Lizenz erhältlich, unter der sie erschienen sind. Beiträge erscheinen unter der Lizenz des Projekts — eine eigene Vereinbarung (CLA) ist nicht nötig.
 
-RookyCMS bringt keine fremden Bibliotheken, Schriften oder Dienste mit — Details in [CREDITS.md](CREDITS.md), Produktnamen in [TRADEMARKS.md](TRADEMARKS.md).
+RookyCMS bringt keine fremden Bibliotheken mit, nur eine freie Schrift (DM Sans, OFL) — Details und Datenquellen in [CREDITS.md](CREDITS.md), Produktnamen in [TRADEMARKS.md](TRADEMARKS.md).

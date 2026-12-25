@@ -47,26 +47,28 @@ Der Code ist öffentlich (**GitHub-Repo `Bingerminger/RookyCMS` ist PUBLIC**, au
 | `created_at` | string    | ISO-Datum |
 | `updated_at` | string\|null | ISO-Datum |
 
-An den Client geht zusätzlich pro Eintrag: `html` (server-gerendertes Markdown), `plain` (Klartext für Suche/Tooltip) und `href` (geprüftes Linkziel für „Öffnen", leer bei unzulässigem Schema). Der Client rendert den Kachel-Link nur aus `href`, nie aus `link`.
+An den Client geht zusätzlich pro Eintrag: `html` (server-gerendertes Markdown), `plain` (Klartext für Suche/Tooltip) `href` (geprüftes Linkziel für „Öffnen", leer bei unzulässigem Schema) und `tone` (Farbton). Der Client rendert den Kachel-Link nur aus `href`, nie aus `link`.
 
 ### Kernkomponenten
 
 - `public/index.php` — HTML-Shell: Topbar (einzeilig: Brand + Chips + Suche/Buttons), leeres Bento-Grid, universelles Modal, Initialdaten. Rendert keine Kacheln serverseitig; zeigt bei korrupter Datendatei ein Fehlerbanner.
-- `public/api.php` — AJAX-Endpoints: `entries` (Polling mit `since`-Version), `verify`, `save`, `delete`, `reorder`, `preview`. Mutationen antworten immer mit dem kompletten neuen Zustand (`{version, entries}`). Passwortprüfung zentral in `checkPassword()` (inkl. Drosselung), POST-Felder nur über `postString()`.
+- `public/api.php` — AJAX-Endpoints: `entries` (Polling mit `since`-Version), `verify`, `save` (mit `basis` → 409 bei zwischenzeitlicher Änderung), `delete`, `reorder`, `preview`, `live`, `live-settings`, `live-save`, `live-ort`. Mutationen antworten immer mit dem kompletten neuen Zustand (`{version, entries}`). Passwortprüfung zentral in `checkPassword()` (inkl. Drosselung), POST-Felder nur über `postString()`.
 - `public/.htaccess` — Apache: `data/`, `backup/`, Punktdateien → 404 (nur FileInfo-Direktiven; `Require` würde bei enger `AllowOverride` alles mit 500 beantworten).
 - `public/CmsManager.php` — Persistenz-Kern: `mutate()` (Read-Modify-Write unter Lock), atomares Schreiben, Backup-Rotation, ID-Migration, Demo-Seed (`seedIfEmpty()`), `getVersion()` (Content-Hash `xxh128` fürs Polling), Upload inkl. Downscaling, Markdown-Parsing (statisch).
-- `public/Category.php` — Enum mit Label/Icon/Hue je Kategorie.
+- `public/Category.php` — Enum mit Label/Grafik/Hue je Kategorie; `public/Tone.php` — Farbton eines Kachelbilds in OKLCH (Cache `data/tones.json`).
 - `public/Size.php` — Enum mit den vier Bento-Größen.
 - `public/config.example.php` — Konfigurations-Vorlage (Demo-Passwort `1234`, Poll-Intervall, Seitentitel).
 - `public/config.load.php` — lädt `config.php`, legt sie bei Bedarf aus der Vorlage an.
 - `demo-data/` — versionierte Demo-Einträge + Demo-Bilder für den Erststart.
-- `public/css/styles.css` — **Statischer** Aurora-Hintergrund (reine Gradients, keine Animation, kein `filter:blur`), Glas-Optik über halbtransparente Farbschichten (**kein `backdrop-filter` — nirgends**), Bento-Grid als **Masonry** (Spalten 1/2/3/4/5/6 ab 0/640/960/1280/1600/2000 px, Kachel-Grundgröße `min-height: 220px` bzw. 452px für tall/large, `--tile-fs: 0.875rem`; `grid-auto-rows: 2px`, row-spans setzt JS), Systemschriften (keine externen Requests). Unter 1120 px werden die Filter-Chips eine eigene, umbrechende Zeile; unter 640 px wird die Such-/Button-Zeile eine eigene volle Zeile, linksbündig unter dem Logo (Smartphone!).
-- **Stile (seit 1.3.0):** `data-style` = `aurora` (Standard, **unverändert lassen** — Nutzerwunsch) + die leichten `klar` (Apple), `minze` (cat-o-fit), `schiefer` (Energietracker). Leichte Stile: Tokens je `[data-style][data-theme]`, Kartenbild unter `:root:not([data-style="aurora"])`; Tokens mit `var(--hue)` an `.tile`/`.chip` deklarieren, nie auf `:root` (dort gibt es kein `--hue` — Auroras `--tile-tint-*` lösen sich deshalb seit 1.0 zu nichts auf, das gehört zu seiner Optik). Neue Stile in `STYLES` (app.js) **und** im Vor-Paint-Skript (index.php) eintragen — der Selbsttest prüft das.
+- `public/css/styles.css` — **Statischer** Aurora-Hintergrund (reine Gradients, keine Animation, kein `filter:blur`), Glas-Optik über halbtransparente Farbschichten (**kein `backdrop-filter` — nirgends**), Bento-Grid als **Masonry** (Spalten 1/2/3/4/5/6 ab 0/640/960/1280/1600/2000 px, Kachel-Grundgröße `min-height: 220px` bzw. 452px für tall/large, `--tile-fs: 0.875rem`; `grid-auto-rows: 2px`, row-spans setzt JS), Systemschriften plus DM Sans aus `public/fonts/` (keine externen Requests). Unter 1120 px werden die Filter-Chips eine eigene, umbrechende Zeile; unter 640 px wird die Such-/Button-Zeile eine eigene volle Zeile, linksbündig unter dem Logo (Smartphone!).
+- **Stile (seit 2.0):** `data-style` = `aurora` (Standard) | `energie` (Vorbild Energietracker) | `himmel` (gemaltes Canvas mit echtem Sonnen-/Mondstand) | `prisma`. **Aurora NACHT unverändert lassen** — Nutzerwunsch; sie steht in `styles.css`, alles andere in `themes.css` unter `:root:not([data-style="aurora"][data-theme="dark"])` bzw. `[data-style][data-theme]`. Farbe je Kachel aus `--h`/`--k` (Farbton in OKLCH, `Tone.php`) und `--hc` (Kategorie); Tokens mit `var(--h)` an `.tile`/`.chip` deklarieren, nie auf `:root` (Auroras `--tile-tint-*` lösen sich deshalb seit 1.0 zu nichts auf, das gehört zu ihrer Optik). Neue Stile in `STYLES` (app.js) **und** im Vor-Paint-Skript (index.php) eintragen — der Selbsttest prüft das.
+- **GRÖSSE IST TABU (Nutzer-Prämisse):** Kein Stil und kein Live-Zustand darf eine Kachel oder die Seite höher machen als Aurora Nacht ohne Live-Daten. Ränder als `outline` (−1px), Leuchten absolut, `.tile__live` mit fester Höhe. Nach CSS-Änderungen messen: 8 Ansichten × Live aus/an/Störung auf 1180, 820, 390, 1366, 1920 px, dazu WebKit.
+- **Live-Daten (seit 2.0):** `public/Live.php` (Server, ab Werk aus, `data/live.json`, Cache `data/live-cache.json`), `public/js/live.js` (Leuchten, Lagezentrum, Standby), `public/js/himmel.js`. Quellen ergeben sich aus den Links der Kacheln (`sources()`). **SSRF-Regeln nicht aufweichen:** interne Hosts nur nach Freigabe, extern nur feste HTTPS-Endpunkte, GET/HEAD ohne Query, Weiterleitung nur `isSameSite()`. Browser spricht nur mit dem eigenen Server. Neue Quelle = Zweig in `sources()`, Parser in `read()`, Testdaten im Selbsttest, Zeile in CREDITS.
 - **Tag/Nacht:** `cms-mode` = fehlt (automatisch, folgt `prefers-color-scheme` live) | `light` | `dark`. Knopf: automatisch → hell → dunkel, „A"-Abzeichen, Meldung bei jedem Klick (wie Energietracker `lib/theme.js`).
 - `public/js/app.js` — `CMS`-Klasse: Zustand → `render()` (Template-String, Event-Delegation am Grid), `layoutTiles()` (misst jede Kachel und setzt ihren `grid-row-span` auf die Inhaltshöhe — `ROW_UNIT`/`GAP` müssen zu `grid-auto-rows`/`--gap` im CSS passen), Modal-Steuerung, AJAX, Drag&Drop auf Datenmodell-Basis, leises Polling, Toasts. `localStorage` nur über `store` (try/catch — gesperrter Speicher darf die App nicht stoppen). Demo-Modus über `DEMO`/`demoFetch()`.
 - `VERSION` — einzige Quelle der Release-Nummer (meta generator, Fußzeile, Quellcode-Link, Deploy-Prüfung, Selbsttest gegen CHANGELOG).
-- `tools/selftest.php` — Selbsttest ohne Abhängigkeiten (nur CLI); `tools/build-demo.sh` — statische Demo für GitHub Pages.
-- `CREDITS.md`, `TRADEMARKS.md` — Herkunft/Lizenzen, beschreibend genannte Marken (Vorbild Apple für Klar, Buy Me a Coffee).
+- `tools/selftest.php` — Selbsttest ohne Abhängigkeiten (nur CLI); `tools/build-demo.sh` — statische Demo für GitHub Pages, Lagebild darin erfunden (`tools/demo-live.js`; fremde Dienste dort immer „in Betrieb").
+- `CREDITS.md`, `TRADEMARKS.md` — Herkunft/Lizenzen, beschreibend genannte Marken, Datenquellen der Live-Daten (Open-Meteo CC BY 4.0 → Nennung im Lagezentrum behalten).
 - Unterstützen (seit 1.3.0, wie Energietracker): Fußzeilen-Link `buymeacoffee.com/bingerminger` (`rel="noopener noreferrer"`), README-Badge + Abschnitt, `.github/FUNDING.yml`.
 
 ## Development Commands
@@ -80,9 +82,9 @@ Aufruf: `http://localhost:8000` — beim allerersten Start entstehen `config.php
 
 Passwort: siehe `config.php` (`ADMIN_PASSWORD`; Demo-Vorgabe `1234`).
 
-Schnelle Checks: `php -l public/*.php` und `node --check public/js/app.js`.
+Schnelle Checks: `php -l` und `node --check` für jede Datei in `public/` und `public/js/`.
 
-**Selbsttest (vor jedem Commit):** `php tools/selftest.php` — muss „Alles grün" melden. Neue prüfbare Zusagen in README/docs bekommen dort eine Prüfung (sonst driften Text und Code auseinander). Die CI (`.github/workflows/ci.yml`) läuft ihn auf PHP 8.3 + 8.4.
+**Selbsttest (vor jedem Commit):** `php tools/selftest.php` — muss „Alles grün" melden. Neue prüfbare Zusagen in README/docs bekommen dort eine Prüfung (sonst driften Text und Code auseinander). Die CI (`.github/workflows/ci.yml`) läuft ihn auf PHP 8.3, 8.4 und 8.5.
 
 **Demo lokal bauen/ansehen:** `bash tools/build-demo.sh` → `dist/demo/`, dann `php -S 127.0.0.1:8090 -t dist/demo`.
 
@@ -93,7 +95,8 @@ Schnelle Checks: `php -l public/*.php` und `node --check public/js/app.js`.
 - **Kein Server-Session-Login und kein Client-Passwort-Cache.**
 - JEDE Schutzaktion (Neu anlegen, Bearbeiten, Löschen, Verschieben) fragt das Passwort frisch via Modal ab — bewusst so gewollt (Wand-Tablet ist öffentlich zugänglich). Nicht wieder cachen!
 - Das Passwort lebt nur im RAM (`this.pwd`) für die eine laufende Aktion und wird nach Abschluss (Speichern/Löschen/Reorder) oder Abbruch verworfen — `closeModal()` meldet ab.
-- Bei jedem API-Call wird es als Header `X-Auth-Password` (oder POST-Feld `password`) mitgesendet; Server vergleicht jedes Mal mit `hash_equals()`.
+- Dialog 3 min unberührt → `ruheUhr()`: schließen bzw. Passwort vergessen. Backdrop/ESC verwerfen nichts Ungespeichertes (`darfZu()`).
+- Bei jedem API-Call wird es als POST-Feld `password` (Header ginge auch, überträgt aber keine Umlaute) mitgesendet; Server vergleicht jedes Mal mit `hash_equals()`.
 - 401-Antwort → Client verwirft das Passwort und fragt erneut (`reauth()`; danach geht es mit unveränderten Eingaben weiter).
 - Drosselung: 5 Fehlversuche → 429 für 60 s, dann verdoppelnd bis 15 min (`AUTH_*` in `api.php`, Datei `data/auth-throttle.json` mit Adress-Hashes). `X-Forwarded-For` bewusst nicht auswerten (fälschbar).
 - Innerhalb einer offenen Formular-Aktion bleibt das Passwort für Retrys erhalten (z. B. nach Validierungsfehler), damit man Eingaben nicht verliert.
@@ -130,7 +133,7 @@ Sicheres Parsing (nur serverseitig): Text vereinheitlichen (`cleanText()`: CRLF 
 
 ### Performance-Prinzipien (nicht rückgängig machen!)
 
-- **Kein `backdrop-filter`** und **keine Endlos-Animationen** im CSS — das war die Ursache für GPU-Dauerlast („zäh"). Aurora ist statisch, Glow-Effekte sind Gradients statt `filter:blur`.
+- **Kein `backdrop-filter`** und **keine Endlos-Animationen** im CSS — das war die Ursache für GPU-Dauerlast („zäh"). Hintergründe sind statisch (Gradients bzw. einmal gemaltes Canvas), Glow-Effekte sind Gradients statt `filter:blur`. Auch Störungen blinken nicht.
 - **Keine externen Font-/CDN-Requests** — Intranet läuft ggf. ohne Internet.
 - Kachel-Einblendanimation nur beim ersten Render (`bento--animate`), nicht bei Polling-Updates.
 - **Inhalts-Vollständigkeit und Original-Optik haben Vorrang vor One-Page:** Jede Kachel zeigt IMMER ihren kompletten Inhalt (Masonry, kein Clamp/Fade/Abschneiden). Kachelgrößen/Typo bleiben beim 220px-Grundraster mit 0.875rem — Scrollen ist ausdrücklich ok. Keinen automatischen Schrift-Verkleinerungs-Fit einführen, Kacheln nicht verkleinern.
@@ -156,6 +159,6 @@ Sicheres Parsing (nur serverseitig): Text vereinheitlichen (`cleanText()`: CRLF 
 - `docs/INSTALL.md` — Installation (NAS/Apache/nginx/PHP-Built-in)
 - `docs/ARCHITECTURE.md` — Rendering-Modell, Persistenz, Polling im Detail
 - `docs/API.md` — alle Endpoints mit Parametern und Antworten
-- `docs/SECURITY.md` — Auth-Modell, Drosselung, Link-Schemata, Bedrohungsannahmen
+- `docs/SECURITY.md` — Auth-Modell, Drosselung, Live-Daten/SSRF, Link-Schemata, Bedrohungsannahmen
 - `CHANGELOG.md` — Versionshistorie
 - `CREDITS.md`, `TRADEMARKS.md` — Herkunft und Markenhinweise

@@ -114,343 +114,8 @@
     --tile-tint-glow: hsl(var(--hue) 80% 60% / 0.2);
 }
 
-/* ============================================================
-   Weitere Stile (seit 1.3.0): Klar, Minze, Schiefer.
-   Zweite Theming-Dimension: data-style auf <html>, jeder Stil mit
-   Tag- und Nachtansicht (data-theme). Aurora (oben) bleibt Default
-   und unverändert. Die drei neuen sind bewusst LEICHT — flache
-   Karten auf ruhigem Grund, feine Kante, weicher Schatten, die
-   Kategoriefarbe nur als Akzent (Badge, bei Schiefer als Randstreifen),
-   Bilder als Kopfband. Kein Glas, kein Glühen, keine Körnung.
-
-   Aufbau: zuerst die Farb-Tokens je Stil und Tageszeit, danach das
-   gemeinsame Kartenbild unter :root:not([data-style="aurora"]).
-   Kommt ein Stil dazu, der wieder wie Aurora aussehen soll, muss er
-   dort ausgenommen werden.
-
-   Wichtig: Tokens mit var(--hue) werden an der KACHEL deklariert
-   (.tile setzt --hue je Kategorie). Auf :root deklariert würden sie
-   dort aufgelöst, wo es kein --hue gibt — und wären ungültig.
-   ============================================================ */
-
-/* -------- Klar — angelehnt an Apple (macOS/iOS) -------- */
-[data-style="klar"] {
-    --r-tile: 18px;
-    --label-font: var(--font-sans);
-    --label-case: none;
-    --label-track: 0;
-}
-[data-style="klar"][data-theme="light"] {
-    --accent-h: 211; --accent-s: 100%; --accent-l: 45%;   /* #0071e3 */
-    --accent-soft: hsl(211, 100%, 45%);
-    --accent-deep: hsl(211, 100%, 38%);
-    --accent-fg: #ffffff;
-
-    --bg-0: #f5f5f7;
-    --bg-1: #f5f5f7;
-    --bg-2: #e8e8ed;
-
-    --surface:        #ffffff;
-    --surface-hover:  #ebebf0;
-    --surface-strong: #ffffff;
-    --panel:          #ffffff;
-    --field-bg:       #f5f5f7;
-    --scrim:          rgba(0, 0, 0, 0.32);
-
-    --border:        rgba(0, 0, 0, 0.08);
-    --border-strong: rgba(0, 0, 0, 0.16);
-
-    --text-1: #1d1d1f;
-    --text-2: #424245;
-    --text-3: #6e6e73;
-
-    --card:              #ffffff;
-    --card-border:       rgba(0, 0, 0, 0.05);
-    --card-shadow:       0 1px 2px rgba(0, 0, 0, 0.04), 0 3px 12px rgba(0, 0, 0, 0.04);
-    --card-shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.06), 0 14px 34px rgba(0, 0, 0, 0.08);
-}
-[data-style="klar"][data-theme="dark"] {
-    --accent-h: 211; --accent-s: 100%; --accent-l: 52%;   /* #0a84ff */
-    --accent-soft: hsl(211, 100%, 66%);
-    --accent-deep: hsl(211, 100%, 46%);
-    --accent-fg: #ffffff;
-
-    --bg-0: #000000;
-    --bg-1: #000000;
-    --bg-2: #1c1c1e;
-
-    --surface:        #1c1c1e;
-    --surface-hover:  #2c2c2e;
-    --surface-strong: #1c1c1e;
-    --panel:          #1c1c1e;
-    --field-bg:       #2c2c2e;
-    --scrim:          rgba(0, 0, 0, 0.6);
-
-    --border:        rgba(255, 255, 255, 0.10);
-    --border-strong: rgba(255, 255, 255, 0.20);
-
-    --text-1: #f5f5f7;
-    --text-2: #c7c7cc;
-    --text-3: #98989d;
-
-    --card:              #1c1c1e;
-    --card-border:       rgba(255, 255, 255, 0.06);
-    --card-shadow:       none;
-    --card-shadow-hover: 0 12px 32px rgba(0, 0, 0, 0.7);
-}
-
-/* -------- Minze — frisch und rund (wie cat-o-fit) -------- */
-[data-style="minze"] {
-    --r-tile: 20px;
-    --label-font: var(--font-sans);
-    --label-case: none;
-    --label-track: 0;
-}
-[data-style="minze"][data-theme="light"] {
-    --accent-h: 163; --accent-s: 76%; --accent-l: 36%;    /* Minzgrün */
-    --accent-soft: hsl(163, 76%, 32%);
-    --accent-deep: hsl(163, 76%, 30%);
-    --accent-fg: #ffffff;
-
-    --bg-0: #eef1f5;
-    --bg-1: #f6f8fb;
-    --bg-2: #e7ecf1;
-
-    --surface:        #ffffff;
-    --surface-hover:  #f1f4f7;
-    --surface-strong: #ffffff;
-    --panel:          #ffffff;
-    --field-bg:       #f1f4f7;
-    --scrim:          rgba(20, 27, 33, 0.42);
-
-    --border:        rgba(20, 27, 33, 0.08);
-    --border-strong: rgba(20, 27, 33, 0.16);
-
-    --text-1: #161b21;
-    --text-2: #58646f;
-    --text-3: #626c78;
-
-    --card:              #ffffff;
-    --card-border:       rgba(20, 27, 33, 0.06);
-    --card-shadow:       0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.05);
-    --card-shadow-hover: 0 4px 16px rgba(16, 24, 40, 0.08), 0 12px 28px rgba(16, 24, 40, 0.06);
-}
-[data-style="minze"][data-theme="dark"] {
-    --accent-h: 163; --accent-s: 72%; --accent-l: 45%;
-    --accent-soft: hsl(163, 70%, 60%);
-    --accent-deep: hsl(163, 76%, 36%);
-    --accent-fg: #06140f;
-
-    --bg-0: #0c0f13;
-    --bg-1: #11151b;
-    --bg-2: #161b22;
-
-    --surface:        #161b22;
-    --surface-hover:  #1d242c;
-    --surface-strong: #161b22;
-    --panel:          #161b22;
-    --field-bg:       #1d242c;
-    --scrim:          rgba(0, 0, 0, 0.6);
-
-    --border:        rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.15);
-
-    --text-1: #eef2f6;
-    --text-2: #9aa7b4;
-    --text-3: #8a96a1;
-
-    --card:              #161b22;
-    --card-border:       rgba(255, 255, 255, 0.06);
-    --card-shadow:       0 1px 2px rgba(0, 0, 0, 0.3);
-    --card-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.4);
-}
-
-/* -------- Schiefer — sachlich, mit Randstreifen (wie Energietracker) -------- */
-[data-style="schiefer"] {
-    --r-tile: 14px;
-    --label-font: var(--font-mono);
-    --label-case: uppercase;
-    --label-track: 0.06em;
-}
-[data-style="schiefer"][data-theme="light"] {
-    --accent-h: 221; --accent-s: 83%; --accent-l: 53%;    /* #2563eb */
-    --accent-soft: hsl(221, 83%, 45%);
-    --accent-deep: hsl(224, 76%, 48%);
-    --accent-fg: #ffffff;
-
-    --bg-0: #f6f8fa;
-    --bg-1: #ffffff;
-    --bg-2: #eef2f7;
-
-    --surface:        #ffffff;
-    --surface-hover:  #eef2f7;
-    --surface-strong: #ffffff;
-    --panel:          #ffffff;
-    --field-bg:       #eef2f7;
-    --scrim:          rgba(15, 23, 42, 0.45);
-
-    --border:        rgba(15, 23, 42, 0.08);
-    --border-strong: rgba(15, 23, 42, 0.18);
-
-    --text-1: #0f172a;
-    --text-2: #475569;
-    --text-3: #566276;
-
-    --card:              #ffffff;
-    --card-border:       rgba(15, 23, 42, 0.08);
-    --card-shadow:       0 1px 2px rgba(15, 23, 42, 0.06);
-    --card-shadow-hover: 0 4px 16px rgba(15, 23, 42, 0.10);
-}
-[data-style="schiefer"][data-theme="dark"] {
-    --accent-h: 212; --accent-s: 72%; --accent-l: 59%;    /* #4a90e2 */
-    --accent-soft: hsl(212, 72%, 70%);
-    --accent-deep: hsl(212, 65%, 50%);
-    --accent-fg: #0a0d12;
-
-    --bg-0: #080c12;
-    --bg-1: #111827;
-    --bg-2: #1c2636;
-
-    --surface:        #111827;
-    --surface-hover:  #1c2636;
-    --surface-strong: #111827;
-    --panel:          #111827;
-    --field-bg:       #1c2636;
-    --scrim:          rgba(8, 11, 16, 0.85);
-
-    --border:        rgba(255, 255, 255, 0.07);
-    --border-strong: rgba(255, 255, 255, 0.16);
-
-    --text-1: #dce8f5;
-    --text-2: #8ba0ba;
-    --text-3: #8590a6;
-
-    --card:              #111827;
-    --card-border:       rgba(255, 255, 255, 0.07);
-    --card-shadow:       0 1px 2px rgba(0, 0, 0, 0.4);
-    --card-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.35);
-}
-
-/* -------- Gemeinsames Kartenbild der leichten Stile -------- */
-:root:not([data-style="aurora"]) .aurora { background: var(--bg-0); }
-:root:not([data-style="aurora"]) .aurora::after { content: none; }
-
-:root:not([data-style="aurora"]) .topbar {
-    background: color-mix(in oklab, var(--bg-0) 94%, transparent);
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 10px;
-}
-
-/* Kategorie-Akzente: an der Kachel deklariert, damit --hue greift */
-:root:not([data-style="aurora"]) .tile {
-    --badge-fg:   hsl(var(--hue) 65% 32%);
-    --badge-bg:   hsl(var(--hue) 75% 50% / 0.10);
-    --badge-dot:  hsl(var(--hue) 70% 46%);
-    --tile-link:  var(--accent-soft);
-    background: var(--card);
-    border: 1px solid var(--card-border);
-    border-radius: var(--r-tile);
-    box-shadow: var(--card-shadow);
-}
-:root:not([data-style="aurora"])[data-theme="dark"] .tile {
-    --badge-fg:   hsl(var(--hue) 75% 74%);
-    --badge-bg:   hsl(var(--hue) 70% 60% / 0.16);
-    --badge-dot:  hsl(var(--hue) 75% 62%);
-}
-:root:not([data-style="aurora"]) .tile::before,
-:root:not([data-style="aurora"]) .tile::after { content: none; }
-:root:not([data-style="aurora"]) .tile:hover {
-    transform: translateY(-2px);
-    border-color: var(--border-strong);
-    box-shadow: var(--card-shadow-hover);
-}
-:root:not([data-style="aurora"]) .tile.drag-over { box-shadow: var(--card-shadow), inset 0 0 0 2px var(--accent); }
-
-/* Schiefer: Kategorie als Randstreifen links (wie die Hinweiskarten im Energietracker).
-   :root davor, damit die Regel die gemeinsame border-Kurzform oben schlägt. */
-:root[data-style="schiefer"] .tile { border-left: 3px solid var(--badge-dot); }
-
-/* Minze: wie cat-o-fit randlose Karten, nur Schatten, kräftige Titel */
-:root[data-style="minze"] .tile { border-color: transparent; }
-:root[data-style="minze"][data-theme="dark"] .tile { border-color: var(--card-border); }
-:root[data-style="minze"] .tile__title { font-weight: 800; letter-spacing: -0.01em; }
-
-/* Bild als Kopfband statt Hintergrund — volle Farbe, kein Schleier */
-:root:not([data-style="aurora"]) .tile__cover {
-    position: relative;
-    inset: auto;
-    flex-shrink: 0;
-    height: 88px;   /* Vollfarb-Bilder als Kategorie-Band sollen nicht erschlagen */
-    margin: -12px -14px 2px;
-    opacity: 1;
-    filter: none;
-    border-bottom: 1px solid var(--card-border);
-}
-:root:not([data-style="aurora"]) .tile.has-image .tile__cover::after { content: none; }
-
-:root:not([data-style="aurora"]) .tile__badge {
-    font-family: var(--label-font);
-    text-transform: var(--label-case);
-    letter-spacing: var(--label-track);
-    font-size: 0.66rem;
-    font-weight: 600;
-    color: var(--badge-fg);
-    background: var(--badge-bg);
-    border-color: transparent;
-}
-:root:not([data-style="aurora"]) .tile__badge .dot { background: var(--badge-dot); }
-:root:not([data-style="aurora"]) .tag {
-    font-family: var(--label-font);
-    background: var(--field-bg);
-    border-color: transparent;
-    color: var(--text-3);
-}
-:root:not([data-style="aurora"]) .tile__star { color: var(--accent); }
-:root:not([data-style="aurora"]) .tile__body { color: var(--text-2); }
-:root:not([data-style="aurora"]) .tile__body a {
-    color: var(--tile-link);
-    border-bottom-color: color-mix(in srgb, var(--tile-link) 35%, transparent);
-}
-:root:not([data-style="aurora"]) .tile__body code { background: var(--field-bg); }
-:root:not([data-style="aurora"]) .tile__foot { border-top-color: var(--border); }
-:root:not([data-style="aurora"]) .tile__link {
-    font-family: var(--label-font);
-    text-transform: var(--label-case);
-    letter-spacing: var(--label-track);
-    color: var(--tile-link);
-}
-:root:not([data-style="aurora"]) .tile__link:hover { color: var(--accent-deep); }
-:root:not([data-style="aurora"]) .tile__date { font-family: var(--label-font); }
-:root:not([data-style="aurora"]) .iconbtn--ghost:hover { background: var(--field-bg); }
-
-/* Bedienelemente: schlicht, Akzent statt Verlauf */
-:root:not([data-style="aurora"]) .btn--primary {
-    background: var(--accent);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-:root:not([data-style="aurora"]) .btn--primary:hover { background: var(--accent-deep); }
-:root:not([data-style="aurora"]) .chip {
-    --chip-fg: hsl(var(--hue) 65% 32%);
-    --chip-bg: hsl(var(--hue) 75% 50% / 0.12);
-}
-:root:not([data-style="aurora"])[data-theme="dark"] .chip {
-    --chip-fg: hsl(var(--hue) 75% 74%);
-    --chip-bg: hsl(var(--hue) 70% 60% / 0.18);
-}
-/* „Alle" trägt keine Kategorie — dort gilt der Akzent des Stils */
-:root:not([data-style="aurora"]) .chip[data-category="all"] {
-    --chip-fg: var(--accent-soft);
-    --chip-bg: hsl(var(--accent-h) var(--accent-s) var(--accent-l) / 0.12);
-}
-:root:not([data-style="aurora"]) .chip:hover { border-color: var(--border-strong); }
-:root:not([data-style="aurora"]) .chip.is-active {
-    background: var(--chip-bg);
-    border-color: transparent;
-    color: var(--chip-fg);
-}
-:root:not([data-style="aurora"]) .chip.is-active .chip__count { background: var(--chip-bg); }
-:root:not([data-style="aurora"]) .modal__panel { box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.35); }
-:root:not([data-style="aurora"]) .empty { background: var(--card); box-shadow: var(--card-shadow); }
+/* Aurora Tag und alle weiteren Themes: css/themes.css.
+   Hier stehen das Gerüst und Aurora NACHT — die bleibt, wie sie ist. */
 
 /* -------- Base -------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -483,7 +148,6 @@ code, kbd, .mono { font-family: var(--font-mono); }
         radial-gradient(at 80% 100%, var(--bg-2) 0%, transparent 50%),
         var(--bg-0);
 }
-[data-style="aurora"][data-theme="light"] .aurora { opacity: 0.75; background-color: var(--bg-0); }
 .aurora::after {
     content: "";
     position: absolute; inset: 0;
@@ -494,7 +158,7 @@ code, kbd, .mono { font-family: var(--font-mono); }
 /* -------- Topbar (einzeilig & kompakt) -------- */
 .topbar {
     position: sticky; top: 0; z-index: 50;
-    padding: 6px clamp(12px, 2vw, 24px);
+    padding: calc(6px + env(safe-area-inset-top)) clamp(12px, 2vw, 24px) 6px; /* als App vom Home-Bildschirm: unter der Statusleiste */
     background: linear-gradient(180deg,
         color-mix(in oklab, var(--bg-0) 96%, transparent) 0%,
         color-mix(in oklab, var(--bg-0) 82%, transparent) 78%,
@@ -523,7 +187,8 @@ code, kbd, .mono { font-family: var(--font-mono); }
     background: var(--surface);
     border: 1px solid var(--border);
     color: var(--text-2);
-    min-width: 130px; max-width: 200px;
+    position: relative;
+    min-width: 130px; max-width: 190px;
     transition: border-color var(--t-fast), background var(--t-fast);
 }
 .search:focus-within { border-color: var(--accent); background: var(--surface-hover); }
@@ -716,7 +381,28 @@ code, kbd, .mono { font-family: var(--font-mono); }
     color: hsl(var(--hue) 90% 75%);
 }
 [data-theme="light"] .chip.is-active { color: hsl(var(--hue) 70% 35%); }
-.chip__icon { font-size: 0.85em; opacity: 0.9; }
+.chip__icon { width: 15px; height: 15px; }
+/* Tablet quer: Nur der aktive Filter trägt seinen Namen, die anderen Grafik
+   und Zahl — vorher war die Leiste zu lang und „Links" unerreichbar rechts
+   aus dem Bild. (Name als title und für Screenreader bleibt.) */
+@media (min-width: 1120px) and (max-width: 1499px) {
+    .chip:not(.is-active) .chip__label {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+    }
+    .chips { position: relative; }
+}
+/* Hochkant steht der Name statt der Grafik — beides zusammen bräuchte eine
+   zweite Chip-Zeile und würde die Seite verlängern */
+@media (min-width: 640px) and (max-width: 1119px) { .chip .ico { display: none; } }
+
+/* -------- Eigene Grafiken (Sprite in index.php) -------- */
+.ico {
+    width: 14px; height: 14px; flex-shrink: 0;
+    fill: none; stroke: currentColor; stroke-width: 1.7;
+    stroke-linecap: round; stroke-linejoin: round;
+}
+.ico .f, symbol .f { fill: currentColor; fill-opacity: 0.18; stroke: none; }
+.tile__badge .ico, .tile > .tile__mark { display: none; } /* Aurora Nacht: Punkt statt Grafik */
 .chip__count {
     font-family: var(--font-mono);
     font-size: 0.65rem;
@@ -952,6 +638,14 @@ code, kbd, .mono { font-family: var(--font-mono); }
 .tile:hover .tile__actions,
 .tile:focus-within .tile__actions { opacity: 1; }
 @media (hover: none) { .tile__actions { opacity: 1; } }
+/* Finger: Stift und Papierkorb lagen mit 22 px Kante an Kante. Mehr Abstand
+   und eine größere Trefferfläche, die Kopfzeile bleibt gleich hoch. */
+@media (pointer: coarse) {
+    .tile__head { overflow: visible; }
+    .tile__actions { gap: 10px; }
+    .tile__actions .iconbtn { position: relative; }
+    .tile__actions .iconbtn::after { content: ""; position: absolute; inset: -9px -5px; }
+}
 
 .js-grip { cursor: grab; }
 .js-grip:active { cursor: grabbing; }
@@ -1087,6 +781,8 @@ code, kbd, .mono { font-family: var(--font-mono); }
 .demo-banner code { padding: 0 4px; border-radius: 4px; background: var(--surface-hover); }
 .demo-banner a { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 [data-theme="light"] .demo-banner a { color: var(--accent-deep); }
+.demo-banner__knopf { padding: 2px 10px; margin: 0 2px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.demo-banner__knopf[aria-pressed="true"] { color: #fff; border-color: #c62f3b; background: #c62f3b; }
 .empty h2 { margin: 0 0 6px; font-weight: 700; letter-spacing: -0.02em; }
 .empty p  { margin: 0 0 20px; color: var(--text-2); }
 

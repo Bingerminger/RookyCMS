@@ -27,6 +27,22 @@ final class CmsManager
     private const int BACKUP_MIN_INTERVAL = 300;
     private const int BACKUP_KEEP = 15;
 
+    /**
+     * Rotierende Sicherungen: entries-JJJJMMTT-HHMMSS.json. Bewusst NICHT
+     * entries-*.json — entries-pre-migration-… sortiert sich hinter alle
+     * Zeitstempel, galt damit immer als „jüngste" Sicherung und hebelte die
+     * Drosselung aus: jede Speicherung legte eine an und verdrängte eine alte.
+     */
+    private const string BACKUP_PATTERN = '/entries-[0-9]*.json';
+
+    /**
+     * Pixelzahl, ab der ein Bild abgelehnt wird: Eine kleine Datei kann eine
+     * riesige Fläche haben, und GD braucht rund 4 Byte je Pixel — bei den
+     * üblichen 128 MB bräche PHP sonst mitten im Speichern ab. Der Client
+     * verkleinert Fotos schon vor dem Hochladen, das hier ist das Netz.
+     */
+    private const int MAX_PIXELS = 24_000_000;
+
     private string $backupDir;
 
     public function __construct(
@@ -52,8 +68,8 @@ final class CmsManager
      */
     private function seedIfEmpty(): void
     {
-        if ($this->seedDir === null || is_file($this->dataFile)) {
-            return;
+        if ($this->seedDir === null || is_file($this->dataFile) || (glob($this->backupDir . '/entries-*.json') ?: []) !== []) {
+            return; // Sicherungen da, Bestand weg: keine Demo-Kacheln darüberlegen
         }
         $seedEntries = $this->seedDir . '/entries.json';
         if (!is_file($seedEntries)) {
@@ -128,14 +144,48 @@ final class CmsManager
      */
     public function getEntriesForClient(): array
     {
-        return array_map(static function (array $e): array {
+        $entries = $this->getEntries();
+        $tones = $this->tones(array_values(array_filter(array_column($entries, 'image'))));
+        return array_map(static function (array $e) use ($tones): array {
             $e['html']  = self::parseMarkdown($e['text']);
             $e['plain'] = self::stripMarkdown($e['text']);
             // Ziel des „Öffnen"-Links nur mit erlaubtem Schema (Altdaten
             // könnten noch javascript: o. ä. tragen); `link` bleibt fürs Formular roh.
             $e['href']  = self::isSafeUrl($e['link']) ? $e['link'] : '';
+            // Farbton der Kachel: aus dem Bild, sonst aus der Kategorie
+            $e['tone']  = $tones[$e['image'] ?? '']
+                ?? ['h' => Category::tryFromOrAll($e['category'])->tone(), 'k' => 1.0, 'photo' => $e['image'] !== null];
             return $e;
-        }, $this->getEntries());
+        }, $entries);
+    }
+
+    /**
+     * Farbtöne der Kachelbilder, gemessen einmal je Datei (tones.json ist nur
+     * ein Zwischenspeicher: fehlt er oder ist er nicht schreibbar, wird
+     * eben wieder gemessen).
+     *
+     * @param list<string> $images
+     * @return array<string,array{h:int,k:float,photo:bool}>
+     */
+    private function tones(array $images): array
+    {
+        $file = dirname($this->dataFile) . '/tones.json';
+        $known = json_decode((string)@file_get_contents($file), true);
+        $known = is_array($known) ? $known : [];
+        $tones = [];
+        foreach (array_unique($images) as $image) {
+            $tone = $known[$image] ?? Tone::ofImage($this->uploadDir . basename($image));
+            if (is_array($tone)) {
+                $tones[$image] = $tone;
+            }
+        }
+        if ($tones != $known) {
+            $tmp = $file . '.' . bin2hex(random_bytes(3));
+            if (@file_put_contents($tmp, (string)json_encode($tones)) !== false) {
+                @rename($tmp, $file);
+            }
+        }
+        return $tones;
     }
 
     // -------------------------------------------------------------------
@@ -170,14 +220,24 @@ final class CmsManager
         array $data,
         ?string $newImage = null,
         bool $deleteImage = false,
+        string $basis = '',
     ): array {
         $found = false;
-        $this->mutate(function (array $entries) use ($id, $data, $newImage, $deleteImage, &$found): array {
+        $conflict = null;
+        $obsolete = null; // altes Bild: erst löschen, wenn die neue Fassung wirklich steht
+        $this->mutate(function (array $entries) use ($id, $data, $newImage, $deleteImage, $basis, &$found, &$conflict, &$obsolete): array {
             foreach ($entries as $i => $current) {
                 if ($current['id'] !== $id) {
                     continue;
                 }
                 $found = true;
+                // $basis = Stand, den das Formular kannte. Hat inzwischen ein
+                // anderes Gerät gespeichert, entscheidet der Mensch.
+                $stand = $current['updated_at'] ?? $current['created_at'];
+                if ($basis !== '' && $basis !== $stand) {
+                    $conflict = $stand;
+                    return $entries;
+                }
                 $merged = [
                     'id'         => $id,
                     'title'      => self::cleanText((string)($data['title'] ?? $current['title'] ?? '')),
@@ -194,20 +254,21 @@ final class CmsManager
                 ];
                 // Ein neues Bild ersetzt das alte (auch wenn vorher „Entfernen"
                 // geklickt wurde); sonst entfernt delete_image das vorhandene.
-                if ($newImage !== null) {
-                    $this->unlinkImage($current['image'] ?? null);
+                if ($newImage !== null || $deleteImage) {
+                    $obsolete = $current['image'] ?? null;
                     $merged['image'] = $newImage;
-                } elseif ($deleteImage) {
-                    $this->unlinkImage($current['image'] ?? null);
-                    $merged['image'] = null;
                 }
                 $entries[$i] = $this->normalize($merged);
                 break;
             }
             return $entries;
         });
-        if (!$found) {
+        $this->unlinkImage($obsolete);
+        if (!$found || $conflict !== null) {
             $this->unlinkImage($newImage); // Upload ohne Ziel nicht liegen lassen
+        }
+        if ($conflict !== null) {
+            return ['success' => false, 'error' => 'Zwischenzeitlich geändert', 'basis' => $conflict];
         }
         return $found
             ? ['success' => true, 'id' => $id]
@@ -217,12 +278,13 @@ final class CmsManager
     public function deleteEntry(string $id): bool
     {
         $found = false;
-        $this->mutate(function (array $entries) use ($id, &$found): array {
+        $obsolete = null;
+        $this->mutate(function (array $entries) use ($id, &$found, &$obsolete): array {
             $kept = [];
             foreach ($entries as $entry) {
                 if ($entry['id'] === $id) {
                     $found = true;
-                    $this->unlinkImage($entry['image'] ?? null);
+                    $obsolete = $entry['image'] ?? null;
                     continue;
                 }
                 $kept[] = $entry;
@@ -232,6 +294,7 @@ final class CmsManager
             }
             return $kept;
         });
+        $this->unlinkImage($obsolete); // erst nach dem Schreiben
         return $found;
     }
 
@@ -326,6 +389,13 @@ final class CmsManager
     private function readRaw(): array
     {
         if (!is_file($this->dataFile)) {
+            // Es gab schon Kacheln: Dann ist „leer" kein Neuanfang, sondern ein Verlust
+            if (glob($this->backupDir . '/entries-*.json') ?: []) {
+                throw new RuntimeException(
+                    'data/entries.json fehlt, es gibt aber Sicherungen in data/backups/. ' .
+                    'Die jüngste als data/entries.json zurückkopieren (oder die Sicherungen entfernen, um neu anzufangen).'
+                );
+            }
             return [];
         }
         $raw = file_get_contents($this->dataFile);
@@ -333,7 +403,7 @@ final class CmsManager
             throw new RuntimeException('Datendatei nicht lesbar');
         }
         if (trim($raw) === '') {
-            return [];
+            throw new RuntimeException('Datendatei ist leer (0 Byte). Letzte Sicherungen liegen in data/backups/.');
         }
         try {
             $decoded = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
@@ -357,6 +427,14 @@ final class CmsManager
     private function prepare(array $raw): array
     {
         $entries = array_values(array_map($this->normalize(...), $raw));
+        $seen = [];
+        foreach ($entries as &$entry) {
+            if (isset($seen[$entry['id']])) {
+                $entry['id'] = $this->newId($entries); // von Hand kopierte Kachel
+            }
+            $seen[$entry['id']] = true;
+        }
+        unset($entry);
         usort($entries, static fn(array $a, array $b): int => $a['order'] <=> $b['order']);
         return $entries;
     }
@@ -405,14 +483,14 @@ final class CmsManager
         if (!is_file($this->dataFile)) {
             return;
         }
-        $backups = glob($this->backupDir . '/entries-*.json') ?: [];
+        $backups = glob($this->backupDir . self::BACKUP_PATTERN) ?: [];
         sort($backups);
         $latest = end($backups);
         if ($latest !== false && (time() - (int)filemtime($latest)) < self::BACKUP_MIN_INTERVAL) {
             return;
         }
         @copy($this->dataFile, $this->backupDir . '/entries-' . date('Ymd-His') . '.json');
-        $backups = glob($this->backupDir . '/entries-*.json') ?: [];
+        $backups = glob($this->backupDir . self::BACKUP_PATTERN) ?: [];
         sort($backups);
         while (count($backups) > self::BACKUP_KEEP) {
             @unlink(array_shift($backups));
@@ -425,12 +503,8 @@ final class CmsManager
 
     private function needsMigration(array $entries): bool
     {
-        foreach ($entries as $entry) {
-            if (($entry['id'] ?? '') === '') {
-                return true;
-            }
-        }
-        return false;
+        $ids = array_map(static fn($e) => (string)($e['id'] ?? ''), $entries);
+        return in_array('', $ids, true) || count(array_unique($ids)) !== count($ids);
     }
 
     private function newId(array $entries): string
@@ -474,6 +548,10 @@ final class CmsManager
         }
         if (($file['size'] ?? 0) > self::MAX_FILESIZE) {
             throw new InvalidArgumentException('Datei zu groß (max. 2 MB)');
+        }
+        $dim = @getimagesize($file['tmp_name']);
+        if ($dim === false || $dim[0] * $dim[1] > self::MAX_PIXELS) {
+            throw new InvalidArgumentException('Bild nicht lesbar oder zu groß (max. 24 Megapixel)');
         }
         $ext = match ($mime) {
             'image/jpeg' => 'jpg',
@@ -522,6 +600,13 @@ final class CmsManager
         imagealphablending($dst, false);
         imagesavealpha($dst, true);
         imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        // GD verwirft die EXIF-Drehung — Hochkant-Fotos lägen sonst auf der Seite
+        $turn = $mime === 'image/jpeg' && function_exists('exif_read_data')
+            ? [3 => 180, 6 => -90, 8 => 90][(int)((@exif_read_data($path) ?: [])['Orientation'] ?? 1)] ?? 0
+            : 0;
+        if ($turn !== 0) {
+            $dst = imagerotate($dst, $turn, 0) ?: $dst;
+        }
         $tmp = $path . '.tmp';
         $ok = match ($mime) {
             'image/jpeg' => imagejpeg($dst, $tmp, 82),
@@ -529,8 +614,6 @@ final class CmsManager
             'image/webp' => function_exists('imagewebp') ? imagewebp($dst, $tmp, 82) : false,
             default      => false,
         };
-        imagedestroy($src);
-        imagedestroy($dst);
         if ($ok && is_file($tmp)) {
             @rename($tmp, $path);
         } elseif (is_file($tmp)) {
@@ -691,22 +774,22 @@ final class CmsManager
                 '/^' . $hashes . '\s+(.+?)$/m',
                 "<h{$level}>$1</h{$level}>",
                 $text
-            );
+            ) ?? $text;
         }
 
         // Schritt 4: Inline-Formatierung
-        $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text);
-        $text = preg_replace('/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/', '<em>$1</em>', $text);
-        $text = preg_replace('/`(.+?)`/', '<code>$1</code>', $text);
-        $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text);
+        $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text) ?? $text;
+        $text = preg_replace('/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/', '<em>$1</em>', $text) ?? $text;
+        $text = preg_replace('/`(.+?)`/', '<code>$1</code>', $text) ?? $text;
+        $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text) ?? $text;
 
         // Schritt 5: Listen
-        $text = preg_replace('/^-\s+(.+)$/m', '<li>$1</li>', $text);
+        $text = preg_replace('/^-\s+(.+)$/m', '<li>$1</li>', $text) ?? $text;
         $text = preg_replace_callback(
             '/(<li>.*?<\/li>)(\s*<li>.*?<\/li>)*/s',
             static fn(array $m): string => '<ul class="md-list">' . $m[0] . '</ul>',
             $text
-        );
+        ) ?? $text;
 
         // Schritt 6: Links wieder einsetzen
         $text = preg_replace_callback(
